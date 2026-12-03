@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conheça a Sofia · ProfSimple</title>
+<meta name="description" content="A Sofia é a coruja professora do ProfSimple. Ela pisca, pensa, fala, comemora e segue o seu mouse. Toque nos botões para ver todas as expressões.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Conheça a Sofia, a coruja do ProfSimple 🦉">
+<meta property="og:description" content="Ela pisca, pensa, fala, comemora e segue o seu mouse. Toque para ver todas as expressões.">
+<meta property="og:image" content="https://brunolordsucre.github.io/profsimple/assets/img/sofia-3d/og-sofia.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://brunolordsucre.github.io/profsimple/sofia.html">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#fbfaf6">
+<link rel="icon" type="image/png" href="assets/img/sofia-3d/favicon.png">
+<link rel="apple-touch-icon" href="assets/img/sofia-3d/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="preload" as="image" href="assets/img/sofia-3d/rig/body.png?v=9">
+<style>
+  :root { --ink: #142231; --ink-2: #33475b; --muted: #6b7280; --line: #e7e2d7; --lousa: #1d5c4f; --giz: #f4c542; --bg: #fbfaf6; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); font-family: "Plus Jakarta Sans", system-ui, sans-serif; color: var(--ink); overflow-x: hidden; }
+  a { color: var(--lousa); }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 18px 32px 36px; }
+  .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+  .brand { display: inline-flex; align-items: center; gap: 9px; font-weight: 800; font-size: 19px; letter-spacing: -.03em; color: var(--ink); text-decoration: none; }
+  .brand img { width: 34px; height: 34px; border-radius: 10px; background: #f3e7d9; }
+  .top a.cta { font-weight: 700; font-size: 14px; text-decoration: none; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 9px 14px; color: var(--ink); }
+  header { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 16px; }
+  h1 { margin: 0; font-size: clamp(30px, 4vw, 42px); letter-spacing: -.04em; line-height: 1.05; }
+  header p { margin: 8px 0 0; color: var(--ink-2); font-size: 16.5px; max-width: 560px; line-height: 1.5; }
+  .hand { font-family: Caveat, cursive; color: var(--lousa); font-size: 25px; transform: rotate(-3deg); white-space: nowrap; }
+  .hand .touch { display: none; }
+  @media (hover: none) { .hand .mouse { display: none; } .hand .touch { display: inline; } }
+  .layout { display: grid; grid-template-columns: 1.2fr .8fr; gap: 22px; align-items: stretch; }
+  .stage { position: relative; background: radial-gradient(circle at 50% 55%, #fdf1cc 0, #fbf3e3 38%, #f6f1e8 70%); border: 1px solid var(--line); border-radius: 28px; height: 620px; overflow: hidden; }
+  .stage .floor { position: absolute; left: 0; right: 0; bottom: 0; height: 90px; background: linear-gradient(180deg, rgba(255,255,255,0), rgba(29,92,79,.05)); }
+  #sofia { position: absolute; left: 50%; bottom: 14px; width: 560px; height: 565px; transform: translateX(-50%); }
+  .state { position: absolute; left: 18px; top: 16px; background: #fff; border: 1px solid var(--line); border-radius: 99px; padding: 6px 12px; font-size: 13px; font-weight: 700; color: var(--ink-2); z-index: 2; }
+  .state b { color: var(--lousa); }
+  .show { position: absolute; right: 16px; top: 14px; z-index: 2; flex-direction: row; gap: 7px; background: var(--lousa); color: #fff; border-color: var(--lousa); padding: 8px 13px; box-shadow: 0 8px 18px rgba(29,92,79,.25); }
+  .show:hover { border-color: var(--lousa); }
+  .show.on { background: #fff; color: var(--lousa); }
+  .panel { background: #fff; border: 1px solid var(--line); border-radius: 28px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+  .panel h2 { margin: 0; font-size: 15px; letter-spacing: -.01em; }
+  .panel small { color: var(--muted); font-weight: 600; }
+  .btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  button { font: inherit; font-weight: 700; font-size: 14px; border: 1.5px solid var(--line); background: #fbfaf6; border-radius: 14px; padding: 11px 8px; cursor: pointer; transition: transform .15s, border-color .15s, background .15s; color: var(--ink); display: flex; flex-direction: column; align-items: center; gap: 3px; -webkit-tap-highlight-color: transparent; }
+  button span { font-size: 22px; line-height: 1; }
+  .show span { font-size: 13px; }
+  button:hover { transform: translateY(-2px); border-color: #cfc6b4; }
+  button:active { transform: translateY(0) scale(.97); }
+  button.on { background: #eef6f2; border-color: var(--lousa); color: var(--lousa); }
+  .tips { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 13.5px; color: var(--ink-2); }
+  .tips li::before { content: "→ "; color: var(--lousa); font-weight: 800; }
+  .sizes { margin-top: 22px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .mini { background: #fff; border: 1px solid var(--line); border-radius: 22px; padding: 14px; display: flex; align-items: center; gap: 12px; }
+  .mini .s { width: 120px; height: 121px; flex: none; }
+  .mini h3 { margin: 0 0 3px; font-size: 15px; }
+  .mini p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.4; }
+  .foot { margin-top: 20px; padding: 16px 18px; border-radius: 18px; background: #eef6f2; color: #14513f; font-size: 14px; line-height: 1.55; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .foot .links { display: flex; gap: 10px; flex-wrap: wrap; }
+  .foot .links a { font-weight: 800; text-decoration: none; background: #fff; border-radius: 12px; padding: 9px 13px; border: 1px solid #d5e8df; white-space: nowrap; }
+  @media (max-width: 900px) {
+    .wrap { padding: 14px 16px 28px; }
+    header { flex-direction: column; align-items: flex-start; }
+    .layout { grid-template-columns: 1fr; }
+    .stage { height: 400px; position: sticky; top: 8px; z-index: 5; box-shadow: 0 10px 24px rgba(20,34,49,.08); }
+    #sofia { width: 380px; height: 384px; bottom: 8px; }
+    .show { top: auto; bottom: 12px; right: 12px; }
+    .sizes { grid-template-columns: 1fr; }
+    .top a.cta { display: none; }
+  }
+  @media (max-width: 400px) { #sofia { width: 360px; height: 364px; } .btns button { font-size: 13px; } }
+  @media (max-height: 700px) and (max-width: 900px) { .stage { height: 330px; } #sofia { width: 310px; height: 314px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <a class="brand" href="index.html"><img src="assets/img/sofia-3d/favicon.png" alt="">ProfSimple</a>
+    <a class="cta" href="index.html">Conhecer o ProfSimple →</a>
+  </div>
+  <header>
+    <div>
+      <h1>Conheça a Sofia 🦉</h1>
+      <p>A coruja professora do ProfSimple. Toque nos botões para ver as expressões dela, ou aperte “Ver o show”.</p>
+    </div>
+    <div class="hand"><span class="mouse">mexe o mouse perto dela 👀</span><span class="touch">toque nela 👆</span></div>
+  </header>
+
+  <div class="layout">
+    <div class="stage">
+      <div class="floor"></div>
+      <div class="state">Sofia está: <b id="stateName">olhando você</b></div>
+      <button class="show" id="showBtn"><span>▶</span>Ver o show</button>
+      <div id="sofia"></div>
+    </div>
+    <div class="panel">
+      <div><h2>Reações <small>· tocam uma vez</small></h2></div>
+      <div class="btns">
+        <button data-play="wave"><span>👋</span>Acenar</button>
+        <button data-play="cheer"><span>🎉</span>Comemorar</button>
+        <button data-play="wink"><span>😉</span>Piscadinha</button>
+        <button data-play="surprise"><span>😮</span>Surpresa</button>
+        <button data-play="love"><span>😍</span>Apaixonada</button>
+        <button data-play="confused"><span>🤔</span>Confusa</button>
+        <button data-play="idea"><span>💡</span>Ideia!</button>
+        <button data-play="dance"><span>💃</span>Dançar</button>
+        <button data-play="sad"><span>🥺</span>Tristinha</button>
+        <button data-play="nod"><span>👍</span>Sim</button>
+        <button data-play="shake"><span>🙅</span>Não</button>
+        <button data-stop><span>⏹️</span>Parar</button>
+      </div>
+      <div><h2>Estados <small>· ficam ligados</small></h2></div>
+      <div class="btns">
+        <button data-loop="think"><span>💭</span>Pensando</button>
+        <button data-loop="talk"><span>💬</span>Falando</button>
+        <button data-loop="sleep"><span>😴</span>Dormindo</button>
+      </div>
+      <ul class="tips">
+        <li>Ela pisca sozinha e olha em volta.</li>
+        <li>Os olhos e a cabeça seguem o mouse.</li>
+        <li>Toque ou clique nela para ver uma reação.</li>
+        <li>Se ninguém mexer por 25 segundos, ela cochila.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="sizes">
+    <div class="mini"><div class="s" data-sofia data-sofia-interactive="false" data-sofia-state="talk"></div><div><h3>Falando</h3><p>Explicando cada pergunta do onboarding.</p></div></div>
+    <div class="mini"><div class="s" data-sofia data-sofia-interactive="false" data-sofia-state="think"></div><div><h3>Pensando</h3><p>Enquanto monta o seu ano letivo.</p></div></div>
+    <div class="mini"><div class="s" id="miniCheer" data-sofia data-sofia-interactive="false"></div><div><h3>Comemorando</h3><p>Quando o planejamento fica pronto.</p></div></div>
+  </div>
+
+  <div class="foot">
+    <div><b>ProfSimple</b> organiza o ano letivo de quem está começando a dar aula: grade horária, calendário, BNCC por bimestre e planos de aula. A Sofia foi desenhada com IA e animada com código.</div>
+    <div class="links"><a href="index.html">Conhecer o ProfSimple →</a><a href="app.html#/demo">Ver o app</a></div>
+  </div>
+</div>
+
+<script src="assets/js/sofia-rig.js?v=9"></script>
+<script>
+(function () {
+  const s = SofiaRig.mount(document.getElementById('sofia'), { interactive: true });
+  const name = document.getElementById('stateName');
+  const IDLE = 'olhando você';
+  const labels = { wave: 'acenando', cheer: 'comemorando', wink: 'piscando', surprise: 'surpresa', love: 'apaixonada', confused: 'confusa', idea: 'com uma ideia', dance: 'dançando', sad: 'tristinha', nod: 'dizendo sim', shake: 'dizendo não', think: 'pensando', talk: 'falando', sleep: 'dormindo' };
+  let timer;
+  const show = (t, ms) => { name.textContent = t; clearTimeout(timer); if (ms) timer = setTimeout(() => (name.textContent = IDLE), ms); };
+  const loopBtns = [...document.querySelectorAll('[data-loop]')];
+  const syncLoops = () => loopBtns.forEach((b) => b.classList.toggle('on', !!s.loops[b.dataset.loop]));
+
+  // roteiro "Ver o show"
+  const showBtn = document.getElementById('showBtn');
+  let showTok = 0;
+  const stopShow = () => { showTok++; showBtn.classList.remove('on'); showBtn.innerHTML = '<span>▶</span>Ver o show'; s.o.autoSleep = true; };
+  function runShow() {
+    const tok = ++showTok; s.stop(); s.o.autoSleep = false;
+    showBtn.classList.add('on'); showBtn.innerHTML = '<span>⏹</span>Parar o show';
+    const at = (fx, fy) => { const r = document.querySelector('.stage').getBoundingClientRect(); s.lookAt(r.left + r.width * fx, r.top + r.height * fy); };
+    const steps = [
+      [1200, () => { s.blinkT = 0; show(IDLE); }],
+      [700, () => at(0.1, 0.35)], [700, () => at(0.9, 0.3)], [700, () => at(0.85, 0.85)], [700, () => at(0.15, 0.8)], [900, () => at(0.5, 0.45)],
+      [2500, () => { s.play('wave'); show(labels.wave); }],
+      [2300, () => { s.play('cheer'); show(labels.cheer); }],
+      [1300, () => { s.play('wink'); show(labels.wink); }],
+      [2800, () => { s.loop('think', true); show(labels.think); }],
+      [1500, () => { s.loop('think', false); show(labels.idea); }],
+      [2700, () => { s.loop('talk', true); show(labels.talk); }],
+      [300, () => { s.loop('talk', false); }],
+      [2000, () => { s.play('love'); show(labels.love); }],
+      [2000, () => { s.play('confused'); show(labels.confused); }],
+      [1200, () => { s.play('surprise'); show(labels.surprise); }],
+      [2600, () => { s.play('dance'); show(labels.dance); }],
+      [1700, () => { s.play('sad'); show(labels.sad); }],
+      [1100, () => { s.play('nod'); show(labels.nod); }],
+      [3400, () => { s.loop('sleep', true); show(labels.sleep); }],
+      [2000, () => { s.loop('sleep', false); s.play('surprise'); show('acordou!'); }],
+      [2200, () => { s.play('cheer'); show(labels.cheer); }],
+    ];
+    let i = 0;
+    const next = () => {
+      if (tok !== showTok) return;
+      if (i >= steps.length) { document.body.dataset.demoDone = '1'; show(IDLE); stopShow(); return; }
+      const [ms, fn] = steps[i++]; fn(); syncLoops(); setTimeout(next, ms);
+    };
+    next();
+  }
+  showBtn.addEventListener('click', () => (showBtn.classList.contains('on') ? (stopShow(), s.stop(), show(IDLE), syncLoops()) : runShow()));
+
+  document.querySelectorAll('[data-play]').forEach((b) => b.addEventListener('click', () => { stopShow(); s.play(b.dataset.play); show(labels[b.dataset.play], 2400); syncLoops(); }));
+  loopBtns.forEach((b) => b.addEventListener('click', () => {
+    stopShow();
+    const k = b.dataset.loop, on = !s.loops[k];
+    s.loop(k, on); show(on ? labels[k] : (k === 'think' ? labels.idea : IDLE), on ? 0 : 1600); syncLoops();
+  }));
+  document.querySelector('[data-stop]').addEventListener('click', () => { stopShow(); s.stop(); show(IDLE); syncLoops(); });
+  setInterval(syncLoops, 500);
+
+  // mini comemorando em loop
+  const mini = document.getElementById('miniCheer');
+  setTimeout(() => { const m = mini.sofia; if (m) { m.play('cheer'); setInterval(() => m.play('cheer'), 3200); } }, 600);
+
+  // entra acenando; ?demo=1 toca o show sozinho
+  if (/[?&]demo=1/.test(location.search)) setTimeout(runShow, 600);
+  else setTimeout(() => { s.play('wave'); show(labels.wave, 2400); }, 700);
+})();
+</script>
+</body>
+</html>
