@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ProfSimple · Seu ano letivo planejado em uma tarde</title>
+  <meta name="description" content="Responda 15 perguntas e a Sofia, a coruja do ProfSimple, monta sua grade horária, conta seus dias letivos e distribui a BNCC por bimestre.">
+  <meta property="og:title" content="ProfSimple · Seu ano letivo planejado em uma tarde">
+  <meta property="og:description" content="Grade horária, calendário letivo, BNCC por bimestre e planos de aula para professores em início de carreira.">
+  <meta name="theme-color" content="#1d5c4f">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%231d5c4f'/%3E%3Ccircle cx='11' cy='15' r='5.5' fill='%23fff'/%3E%3Ccircle cx='21' cy='15' r='5.5' fill='%23fff'/%3E%3Ccircle cx='11.5' cy='15.5' r='2.6' fill='%23142231'/%3E%3Ccircle cx='21.5' cy='15.5' r='2.6' fill='%23142231'/%3E%3Cpath d='M16 19l-2.2 2.6h4.4z' fill='%23f2a33a'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/base.css?v=11">
+  <link rel="stylesheet" href="assets/css/site.css?v=11">
+</head>
+<body class="site">
+<div class="read-progress" id="readProgress"></div>
+
+<div class="topline"><div class="wrap">
+  <span class="pulse-dot"></span>
+  <span><b>Ano letivo 2027:</b> monte grade, calendário e planejamento antes do primeiro sinal.</span>
+  <a href="app.html#/demo">Ver a demonstração <span>→</span></a>
+</div></div>
+
+<header class="nav" id="nav"><div class="wrap">
+  <a class="logo" href="#topo" aria-label="ProfSimple, início"><span class="logo-owl" data-owl aria-hidden="true"></span><span>Prof<b>Simple</b></span></a>
+  <nav class="links"><a href="#produto">Produto</a><a href="#como">Como funciona</a><a href="#para-quem">Para quem</a><a href="#precos">Preços</a><a href="#faq">Dúvidas</a></nav>
+  <div class="right"><a class="login" href="app.html">Entrar</a><a class="btn btn-primary" href="app.html#/onboarding" data-magnetic>Começar grátis</a></div>
+</div></header>
+
+<main id="topo">
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-bg"><div class="dots"></div><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div>
+  <div class="wrap">
+    <div class="hero-copy">
+      <span class="kicker2"><span class="tag">NOVO</span>Para professores em início de carreira</span>
+      <h1 class="h-title">
+        <span class="ln"><span style="--d:.15s">Seu ano letivo</span></span>
+        <span class="ln"><span style="--d:.3s">planejado em</span></span>
+        <span class="ln"><span style="--d:.45s"><span class="mark">uma tarde.<svg viewBox="0 0 300 24" preserveAspectRatio="none" aria-hidden="true"><path d="M4 16 C 70 4, 170 6, 296 12" pathLength="420"/></svg></span></span></span>
+      </h1>
+      <p class="h-sub">Responda 15 perguntas e a Sofia monta sua grade horária, conta seus dias letivos e distribui a BNCC por bimestre. Você chega ao primeiro dia com o ano no lugar.</p>
+      <ul class="ticks">
+        <li style="--d:1.0s"><i><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4L18 8" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></i>Grade horária</li>
+        <li style="--d:1.15s"><i><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4L18 8" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></i>Calendário letivo</li>
+        <li style="--d:1.3s"><i><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4L18 8" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></i>BNCC por bimestre</li>
+        <li style="--d:1.45s"><i><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4L18 8" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></i>Planos de aula</li>
+      </ul>
+      <div class="h-ctas">
+        <a class="btn btn-primary btn-xl btn-shine" href="app.html#/onboarding" data-magnetic>Organizar meu ano grátis <span class="arr">→</span></a>
+        <a class="btn btn-white btn-xl" href="app.html#/demo" data-magnetic><span class="play">▶</span>Ver demonstração</a>
+      </div>
+      <div class="h-micro">
+        <svg viewBox="0 0 46 30" aria-hidden="true"><path d="M44 6 C 30 2, 14 6, 8 22 M8 22 L4 14 M8 22 L15 18"/></svg>
+        <span><span class="hand">leva uns 4 minutos</span><br>Grátis para começar · funciona no navegador</span>
+      </div>
+    </div>
+
+    <div class="stage" id="stage">
+      <div class="doodle" data-parallax="0.6" style="left:2%;top:4%"><svg width="46" height="46" viewBox="0 0 46 46" style="--dl:-2s"><path d="M23 3l5.6 12.4L42 17l-10 9.2L34.6 40 23 33.2 11.4 40 14 26.2 4 17l13.4-1.6z" fill="#f4c542"/></svg></div>
+      <div class="doodle" data-parallax="-0.5" style="right:-2%;top:62%"><svg width="58" height="58" viewBox="0 0 58 58" style="--dl:-4s"><circle cx="29" cy="29" r="22" fill="none" stroke="#e8664a" stroke-width="4" stroke-dasharray="6 9" stroke-linecap="round"/></svg></div>
+      <div class="doodle" data-parallax="0.9" style="left:26%;top:-3%"><svg width="70" height="30" viewBox="0 0 70 30" style="--dl:-1s"><path d="M3 20 Q 14 4, 24 18 T 44 16 T 67 10" fill="none" stroke="#3d7fd9" stroke-width="4" stroke-linecap="round"/></svg></div>
+      <div class="doodle" data-parallax="-0.8" style="left:-4%;top:40%"><svg width="54" height="40" viewBox="0 0 54 40" style="--dl:-6s"><text x="4" y="32" font-family="Caveat, cursive" font-size="36" font-weight="700" fill="#2b7a68">A+</text></svg></div>
+
+      <div class="win">
+        <div class="win-bar"><i></i><i></i><i></i><span>profsimple.app/grade</span></div>
+        <div class="win-body">
+          <div class="wb-side"><span class="me"></span><i class="on"></i><i></i><i></i><i></i><i></i></div>
+          <div class="wb-main">
+            <div class="wb-head">
+              <div><b>Grade da semana</b><small>Manhã e tarde · 6º A, 6º B e 7º A</small></div>
+              <div class="ring"><svg viewBox="0 0 54 54"><circle class="bg" cx="27" cy="27" r="23"/><circle class="fg" cx="27" cy="27" r="23"/></svg><span>B1</span></div>
+            </div>
+            <div class="wb-days"><span></span><span>seg</span><span>ter</span><span>qua</span><span>qui</span><span>sex</span></div>
+            <div class="wb-grid" id="heroGrid"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="fcard fc-days"><div class="ico">📅</div><div><div class="num" data-count="206">206</div><div class="lbl">dias letivos · demo 2027</div></div></div>
+      <div class="fcard fc-next"><div class="lbl">Próxima aula · qua, 08:40</div><b>6º A · Matemática</b><span class="code">EF06MA03</span> <span style="color:var(--muted)">problemas com naturais</span><div class="bar2"><i></i></div></div>
+      <div class="fcard fc-toast">✓ Grade montada sem choque de horário</div>
+
+      <div class="hero-owl" id="heroOwl" data-owl data-owl-pose="wave" title="Clique na Sofia"></div>
+      <div class="bubble" id="heroBubble" aria-live="polite"><span class="tx"></span><span class="caret"></span></div>
+      <span class="owl-hint">psiu, clica em mim!</span>
+    </div>
+  </div>
+</section>
+
+<!-- MARQUEE -->
+<div class="marquee" aria-label="Componentes e habilidades da BNCC">
+  <div class="mq-row" id="mq1"></div>
+  <div class="mq-row rev" id="mq2"></div>
+</div>
+
+<!-- BANDA DE DADOS -->
+<section class="band2"><div class="wrap">
+  <div data-reveal="left">
+    <span class="eyebrow2">Por que agora</span>
+    <h2 class="h2">Quase metade dos professores das redes estaduais <em>é temporária.</em></h2>
+    <p>Contrato novo costuma trazer escola, turmas e grade novas. A BNCC diz o que ensinar, mas não diz em que bimestre, em quantas aulas nem em que dia. O ProfSimple preenche esse vão.</p>
+    <a class="btn btn-giz btn-lg" href="app.html#/onboarding" data-magnetic>Montar meu ano <span class="arr">→</span></a>
+    <div class="src">Fontes: MEC, Censo Escolar 2025 (2,4 milhões de professores; 49,3% de temporários nas redes estaduais); MEC, indicador de adequação da formação docente (33,3%); OCDE, TALIS 2024 (56% usam IA; média OCDE 36%).</div>
+  </div>
+  <div class="bstats">
+    <div data-reveal style="--d:.05s"><div class="bstat"><b><span data-count="2.4" data-dec="1">2,4</span> mi</b><span>professores na educação básica (Censo Escolar 2025)</span><div class="mini-bar"><i style="--w:100%"></i></div></div></div>
+    <div data-reveal style="--d:.15s"><div class="bstat"><b><span data-count="49.3" data-dec="1">49,3</span>%</b><span>de temporários nas redes estaduais</span><div class="mini-bar"><i style="--w:49.3%"></i></div></div></div>
+    <div data-reveal style="--d:.25s"><div class="bstat"><b><span data-count="33.3" data-dec="1">33,3</span>%</b><span>das docências sem professor com formação na área</span><div class="mini-bar"><i style="--w:33.3%"></i></div></div></div>
+    <div data-reveal style="--d:.35s"><div class="bstat"><b><span data-count="56">56</span>%</b><span>dos professores no Brasil já usam IA no trabalho (TALIS 2024)</span><div class="mini-bar"><i style="--w:56%"></i></div></div></div>
+  </div>
+</div></section>
+
+<!-- VITRINE COM ROLAGEM FIXA -->
+<section class="show" id="produto">
+  <div class="show-sticky"><div class="wrap">
+    <div>
+      <span class="eyebrow2">O produto</span>
+      <h2 class="h2">Tudo que o seu ano precisa, <em>num lugar só.</em></h2>
+      <ol class="chapters" id="chapters">
+        <li class="chap on" data-i="0"><span class="n">1</span><h3>Grade horária</h3><p>Montada a partir das suas turmas e das aulas por semana. Duas aulas da mesma turma no dia viram aula dupla. Editável com um clique.</p><span class="track"><i></i></span></li>
+        <li class="chap" data-i="1"><span class="n">2</span><h3>Planejamento anual</h3><p>As habilidades da BNCC distribuídas por bimestre, na proporção das aulas de cada período. Mova, adicione ou remova quando quiser.</p><span class="track"><i></i></span></li>
+        <li class="chap" data-i="2"><span class="n">3</span><h3>Plano de aula</h3><p>Cada aula já vem com a habilidade sugerida. Gere o rascunho com o tempo de cada etapa, ajuste e marque como dada.</p><span class="track"><i></i></span></li>
+        <li class="chap" data-i="3"><span class="n">4</span><h3>Calendário letivo</h3><p>Feriados nacionais, recesso e eventos. O contador mostra se o ano fecha os 200 dias letivos exigidos pela LDB.</p><span class="track"><i></i></span></li>
+      </ol>
+    </div>
+    <div class="device" data-reveal="zoom">
+      <div class="win-bar"><i></i><i></i><i></i><span id="devUrl">profsimple.app/grade</span></div>
+
+      <div class="screen on" data-s="0">
+        <div class="scr-h"><b>Grade horária · Semana</b><span class="pill">18 aulas por semana</span></div>
+        <div class="sg" id="showGrid"></div>
+      </div>
+
+      <div class="screen" data-s="1">
+        <div class="scr-h"><b>6º A · Matemática</b><span class="pill">4 bimestres</span></div>
+        <div class="sp" id="showPlan"></div>
+      </div>
+
+      <div class="screen" data-s="2">
+        <div class="sa">
+          <div class="scr-h" style="grid-column:1/-1;margin:0"><b>6º A · Matemática</b><span class="pill">qua, 24/02 · 08:40</span></div>
+          <div class="sugg2"><b>Habilidade sugerida:</b> EF06MA03 · Resolver e elaborar problemas que envolvam cálculos (mentais ou escritos, exatos ou aproximados) com números naturais…</div>
+          <div>
+            <div class="fld"><label>Objetivos</label><div class="line" style="--w:96%;--d:.5s"></div><div class="line" style="--w:82%;--d:.7s"></div><div class="line" style="--w:64%;--d:.9s"></div></div>
+            <div class="fld av" style="margin-top:10px"><label>Avaliação</label><div class="line" style="--w:90%;--d:2.4s"></div><div class="line" style="--w:56%;--d:2.6s"></div></div>
+          </div>
+          <div class="fld"><label>Sequência didática · 50 min</label>
+            <div class="stg" style="--d:1.0s"><b>5 min</b>Abertura</div>
+            <div class="stg" style="--d:1.25s"><b>8 min</b>Problematização</div>
+            <div class="stg" style="--d:1.5s"><b>22 min</b>Desenvolvimento</div>
+            <div class="stg" style="--d:1.75s"><b>10 min</b>Sistematização</div>
+            <div class="stg" style="--d:2.0s"><b>5 min</b>Fechamento</div>
+          </div>
+          <div class="sa-foot"><span class="gen-btn">✨ Gerar rascunho</span><span class="status-flip"><span class="s1">Planejada</span><span class="s2">✓ Dada</span></span></div>
+        </div>
+      </div>
+
+      <div class="screen" data-s="3">
+        <div class="scr-h"><b>Calendário letivo 2027</b><span class="pill">SP · rede estadual</span></div>
+        <div class="sc" id="showCal"></div>
+        <div class="legend"><span><i style="background:#cfe8de"></i>dia letivo</span><span><i style="background:#f8cdbf"></i>feriado ou ponto facultativo</span></div>
+        <div class="sc-count"><b data-count="206">206</b><span>dias letivos no ano da demonstração.<br>O mínimo da LDB é 200. ✓</span></div>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<!-- CHAT DO ONBOARDING -->
+<section class="sec chat-sec" id="onboarding"><div class="wrap">
+  <div>
+    <span class="eyebrow2" data-reveal>Onboarding</span>
+    <h2 class="h2" data-reveal style="--d:.08s">15 perguntas. <em>Uns 4 minutos.</em></h2>
+    <p class="lead3" data-reveal style="--d:.16s">A Sofia pergunta só o que importa para montar o seu ano. No fim, grade, calendário e planejamento aparecem prontos para ajustar.</p>
+    <div class="qlist">
+      <div class="qitem" data-reveal style="--d:.1s"><i>1</i>Etapa e anos</div>
+      <div class="qitem" data-reveal style="--d:.15s"><i>2</i>Componentes</div>
+      <div class="qitem" data-reveal style="--d:.2s"><i>3</i>Turmas e aulas</div>
+      <div class="qitem" data-reveal style="--d:.25s"><i>4</i>Dias e turnos</div>
+      <div class="qitem" data-reveal style="--d:.3s"><i>5</i>Divisão do ano</div>
+      <div class="qitem" data-reveal style="--d:.35s"><i>6</i>Início e fim das aulas</div>
+    </div>
+    <div class="annot" data-reveal style="--d:.4s">
+      <svg width="54" height="36" viewBox="0 0 54 36" aria-hidden="true"><path d="M2 8 C 20 2, 40 10, 48 28 M48 28 L50 18 M48 28 L39 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      <span class="hand">e o ano aparece montado!</span>
+    </div>
+  </div>
+  <div class="chat" data-reveal="right" id="chat">
+    <div class="chat-h"><div class="av"><div data-owl id="chatOwl"></div></div><div><b>Sofia</b><small>● montando seu ano com você</small></div><span class="step" id="chatStep">Pergunta 1 de 15</span></div>
+    <div class="chat-prog"><i id="chatProg"></i></div>
+    <div class="chat-b" id="chatBody"></div>
+  </div>
+</div></section>
+
+<!-- PASSOS -->
+<section class="sec" id="como" style="background:#fff;border-block:1px solid var(--line)"><div class="wrap">
+  <div class="center">
+    <span class="eyebrow2" data-reveal>Como funciona</span>
+    <h2 class="h2" data-reveal style="--d:.08s">Três passos. <em>Uma tarde.</em></h2>
+  </div>
+  <div class="steps2" id="steps">
+    <svg class="path" viewBox="0 0 1000 80" preserveAspectRatio="none" aria-hidden="true"><path d="M0 40 C 160 0, 340 80, 500 40 S 840 0, 1000 40" vector-effect="non-scaling-stroke"/><path class="draw" pathLength="1200" d="M0 40 C 160 0, 340 80, 500 40 S 840 0, 1000 40" vector-effect="non-scaling-stroke"/></svg>
+    <div data-reveal style="--d:.05s"><div class="step2"><div class="num">1</div><h3>Responda 15 perguntas</h3><p>Etapa, anos, componentes, turmas, dias, turnos e como sua escola divide o ano.</p><span class="time">~ 4 minutos</span></div></div>
+    <div data-reveal style="--d:.2s"><div class="step2"><div class="num">2</div><h3>Receba seu ano montado</h3><p>Grade horária, calendário com dias letivos e planejamento por período com a BNCC distribuída.</p><span class="time">na hora</span></div></div>
+    <div data-reveal style="--d:.35s"><div class="step2"><div class="num">3</div><h3>Planeje aula por aula</h3><p>Cada aula já tem a habilidade sugerida. Gere o rascunho, ajuste, marque como dada e acompanhe.</p><span class="time">o ano todo</span></div></div>
+  </div>
+</div></section>
+
+<!-- PARA QUEM -->
+<section class="sec" id="para-quem"><div class="wrap">
+  <div class="center">
+    <span class="eyebrow2" data-reveal>Para quem é</span>
+    <h2 class="h2" data-reveal style="--d:.08s">Feito para quem está começando. <em>Ou recomeçando.</em></h2>
+  </div>
+  <div class="personas2">
+    <div data-reveal style="--d:.05s"><div class="pcard" data-tilt><div class="ic2" style="--bg:#dff0ea;color:#1d5c4f"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 9 12 4 2 9l10 5 10-5z"/><path d="M6 11v5c3 2.5 9 2.5 12 0v-5M22 9v6"/></svg></div><h3>Recém-formado(a)</h3><p>Primeiro ano em sala, primeira atribuição de aulas e nenhum modelo de planejamento para seguir.</p></div></div>
+    <div data-reveal style="--d:.15s"><div class="pcard" data-tilt><div class="ic2" style="--bg:#fdf0cc;color:#8a6a0c"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 1-15.5 6.2M3 12A9 9 0 0 1 18.5 5.8"/><path d="M18.5 2v4h-4M5.5 22v-4h4"/></svg></div><h3>Professor(a) temporário(a)</h3><p>Escola e turmas novas a cada contrato. Precisa montar tudo de novo, rápido.</p></div></div>
+    <div data-reveal style="--d:.25s"><div class="pcard" data-tilt><div class="ic2" style="--bg:#e2ebfb;color:#2a5fae"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V9l7-5 7 5v12"/><path d="M10 21v-5h4v5M9 11h.01M15 11h.01"/></svg></div><h3>Duas redes, dois horários</h3><p>Município de manhã, estado à tarde. Uma grade só, sem choque de horário.</p></div></div>
+    <div data-reveal style="--d:.35s"><div class="pcard" data-tilt><div class="ic2" style="--bg:#fbe1da;color:#b24527"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5 5-2z"/></svg></div><h3>Fora da área de formação</h3><p>Assumiu Ciências sendo de Matemática? A BNCC organizada vira o seu mapa.</p></div></div>
+  </div>
+</div></section>
+
+<!-- NÚMEROS -->
+<section style="padding:0 0 110px"><div class="wrap">
+  <div class="nums" data-reveal>
+    <div><b data-count="1580">1.580</b><span>habilidades e objetivos da BNCC, da Educação Infantil ao Ensino Médio</span></div>
+    <div><b data-count="15">15</b><span>perguntas para montar o ano inteiro</span></div>
+    <div><b data-count="200">200</b><span>dias letivos mínimos da LDB, conferidos automaticamente</span></div>
+    <div><b>1 clique</b><span>para o rascunho do plano de aula</span></div>
+  </div>
+</div></section>
+
+<!-- PREÇOS -->
+<section class="sec" id="precos" style="background:#fff;border-block:1px solid var(--line)"><div class="wrap">
+  <div class="center">
+    <span class="eyebrow2" data-reveal>Preços</span>
+    <h2 class="h2" data-reveal style="--d:.08s">Comece grátis. <em>Assine quando fizer sentido.</em></h2>
+    <p class="lead3" data-reveal style="--d:.16s">Preço de lançamento para o ano letivo 2027.</p>
+    <div class="toggle2" id="billing" data-reveal style="--d:.2s"><span class="knob"></span><button class="on" data-b="m">Mensal</button><button data-b="a">Anual <span class="save">-33%</span></button></div>
+  </div>
+  <div class="prices2">
+    <div class="pr-wrap" data-reveal style="--d:.05s"><div class="pr">
+      <h3>Grátis</h3><p class="d">Para organizar o ano e conhecer o ProfSimple.</p>
+      <div class="price"><b>R$ 0</b></div><div class="alt2"></div>
+      <ul><li>Onboarding e grade horária</li><li>Calendário letivo</li><li>Planejamento anual de 1 turma</li><li>10 planos de aula por mês</li><li class="no">Exportar em PDF</li><li class="no">Copiar entre turmas</li></ul>
+      <a class="btn btn-ghost btn-lg" href="app.html#/onboarding">Começar grátis</a>
+    </div></div>
+    <div class="pr-wrap" data-reveal style="--d:.15s"><div class="pr hot">
+      <span class="tag2">RECOMENDADO</span>
+      <h3>Pro</h3><p class="d">Para quem quer o ano inteiro planejado, em todas as turmas.</p>
+      <div class="price"><b id="proPrice">R$ 14,90</b><small>/mês</small></div><div class="alt2" id="proAlt">ou R$ 119/ano (R$ 9,92/mês)</div>
+      <ul><li>Turmas e redes ilimitadas</li><li>Planos de aula ilimitados</li><li>Rascunhos da semana em 1 clique</li><li>Exportar em PDF para a coordenação</li><li>Copiar planos entre turmas</li><li>Assistente com IA assim que lançar</li></ul>
+      <a class="btn btn-giz btn-lg" href="app.html#/onboarding" data-magnetic>Assinar o Pro <span class="arr">→</span></a>
+    </div></div>
+    <div class="pr-wrap" data-reveal style="--d:.25s"><div class="pr">
+      <h3>Escolas e redes</h3><p class="d">Para coordenações que acompanham planejamentos.</p>
+      <div class="price"><b style="font-size:34px">Sob consulta</b></div><div class="alt2"></div>
+      <ul><li>Tudo do Pro para cada professor</li><li>Painel da coordenação</li><li>Modelo de documento da rede</li><li>Currículo da rede além da BNCC</li><li>Formação para professores iniciantes</li></ul>
+      <a class="btn btn-ghost btn-lg" href="#faq">Falar com a gente</a>
+    </div></div>
+  </div>
+  <p class="note2">Cancele quando quiser. 7 dias para pedir reembolso, sem perguntas.</p>
+</div></section>
+
+<!-- FAQ -->
+<section class="sec" id="faq"><div class="wrap">
+  <div class="center">
+    <span class="eyebrow2" data-reveal>Dúvidas</span>
+    <h2 class="h2" data-reveal style="--d:.08s">Perguntas <em>frequentes</em></h2>
+  </div>
+  <div class="faq2" data-reveal style="--d:.12s">
+    <div class="qa open"><button aria-expanded="true">O MEC não divulga o conteúdo todo ano? Por que preciso do ProfSimple?<span class="pm"></span></button><div class="ans"><div><p>A BNCC define o que os estudantes devem aprender em cada etapa, mas não diz em que bimestre, em quantas aulas ou em que dia cada habilidade entra. Também não monta sua grade nem conta seus dias letivos. O ProfSimple transforma a BNCC no seu calendário real.</p></div></div></div>
+    <div class="qa"><button aria-expanded="false">Funciona com o currículo do meu estado ou município?<span class="pm"></span></button><div class="ans"><div><p>Os currículos estaduais e municipais são construídos a partir da BNCC, então os códigos de habilidade são a base comum. No MVP, usamos a BNCC; você pode adicionar, mover e remover habilidades. Currículos das redes estão no plano para escolas e redes.</p></div></div></div>
+    <div class="qa"><button aria-expanded="false">Serve para Educação Infantil e Ensino Médio?<span class="pm"></span></button><div class="ans"><div><p>Sim. Na Educação Infantil usamos os objetivos de aprendizagem por campo de experiência e grupo etário. No Ensino Médio, as habilidades da área do seu componente.</p></div></div></div>
+    <div class="qa"><button aria-expanded="false">Preciso instalar alguma coisa?<span class="pm"></span></button><div class="ans"><div><p>Não. Funciona no navegador do computador ou do celular.</p></div></div></div>
+    <div class="qa"><button aria-expanded="false">Vocês coletam dados dos meus alunos?<span class="pm"></span></button><div class="ans"><div><p>Não. O ProfSimple organiza o seu planejamento. Não pedimos nome, nota ou frequência de estudantes.</p></div></div></div>
+    <div class="qa"><button aria-expanded="false">Dou aula em duas redes. Consigo juntar tudo?<span class="pm"></span></button><div class="ans"><div><p>Sim. Marque as duas redes no onboarding e cadastre todas as turmas. A grade junta os turnos e avisa se as aulas não cabem.</p></div></div></div>
+    <div class="qa"><button aria-expanded="false">Quem é a Sofia?<span class="pm"></span></button><div class="ans"><div><p>É a coruja professora do ProfSimple. Ela conduz o onboarding, monta o seu ano e dá dicas no painel. Por enquanto, as sugestões seguem regras fixas a partir da BNCC; o assistente com IA vem depois.</p></div></div></div>
+  </div>
+</div></section>
+
+<!-- CTA FINAL -->
+<section class="final2" id="final">
+  <div class="confetti" id="confetti"></div>
+  <div class="wrap">
+    <div>
+      <h2 class="h2" data-reveal>Seu ano pronto <em>antes do primeiro sinal.</em></h2>
+      <p data-reveal style="--d:.1s">Comece grátis. Em uns 4 minutos a Sofia monta sua grade, seu calendário e seu planejamento com a BNCC.</p>
+      <div class="ctas" data-reveal style="--d:.2s">
+        <a class="btn btn-giz btn-xl" href="app.html#/onboarding" data-magnetic>Organizar meu ano grátis <span class="arr">→</span></a>
+        <a class="btn btn-ghost2 btn-xl" href="app.html#/demo" data-magnetic>Ver demonstração</a>
+      </div>
+    </div>
+    <div class="final-owl" data-reveal="zoom" style="--d:.2s">
+      <div class="bubble">Bora planejar? 🎉</div>
+      <div data-owl data-owl-pose="cheer"></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="foot2"><div class="wrap">
+  <div class="cols">
+    <div class="brand"><a class="logo" href="#topo"><span class="logo-owl" data-owl aria-hidden="true"></span><span>Prof<b>Simple</b></span></a><p>Grade horária, calendário letivo, planejamento por bimestre e planos de aula alinhados à BNCC.</p></div>
+    <div><h4>Produto</h4><a href="#produto">Grade horária</a><a href="#produto">Planejamento anual</a><a href="#produto">Plano de aula</a><a href="#produto">Calendário letivo</a></div>
+    <div><h4>Recursos</h4><a href="#faq">Dúvidas</a><a href="#como">Como funciona</a><a href="app.html#/demo">Demonstração</a></div>
+    <div><h4>Empresa</h4><a href="#">Sobre</a><a href="#">Contato</a><a href="#">Termos de uso</a><a href="#">Privacidade</a></div>
+  </div>
+  <div class="legal"><span>© 2026 ProfSimple · Protótipo para apresentação.</span><span>Habilidades: Base Nacional Comum Curricular (MEC). Dados estruturados: <a href="https://github.com/bncc-dev/bncc-dados" target="_blank" rel="noopener">bncc.dev</a> (CC BY 4.0).</span></div>
+</div></footer>
+
+<script src="assets/js/owl.js?v=11"></script>
+<script src="assets/js/site.js?v=11"></script>
+</body>
+</html>
