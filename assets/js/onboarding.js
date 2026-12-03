@@ -186,6 +186,7 @@
     const root = document.getElementById('root');
     const pct = Math.round((OB.step / Q.length) * 100);
     const owlPose = OB.step === 0 ? 'wave' : OB.step === Q.length - 1 ? 'cheer' : (q.b === 1 || q.b === 3) ? 'think' : 'idle';
+    const keepOwl = root.querySelector('.ob-owl[data-owl-ready]');
     root.innerHTML = `<div class="ob">
       <aside class="ob-side">
         <a class="logo" href="index.html"><span>Prof<b>Simple</b></span></a>
@@ -210,11 +211,16 @@
         </div>
       </main></div>`;
     if (window.Owl) {
-      Owl.autoMount(root);
+      const fresh = root.querySelector('.ob-owl');
+      if (keepOwl && fresh) fresh.replaceWith(keepOwl);
+      else Owl.autoMount(root);
       if (OB._owlStep !== OB.step) {
         OB._owlStep = OB.step;
         const ow = root.querySelector('.ob-owl');
-        if (ow) { Owl.talk(ow, true); setTimeout(() => Owl.talk(ow, false), 1300); }
+        if (ow) {
+          if (keepOwl) Owl.pose(ow, owlPose);
+          Owl.talk(ow, true); setTimeout(() => Owl.talk(ow, false), 1300);
+        }
       }
     }
     if (q.focus) { const el = root.querySelector(q.focus); if (el) { el.focus(); el.setSelectionRange?.(el.value.length, el.value.length); } }

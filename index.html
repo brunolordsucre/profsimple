@@ -8,12 +8,14 @@
   <meta property="og:title" content="ProfSimple · Seu ano letivo planejado em uma tarde">
   <meta property="og:description" content="Grade horária, calendário letivo, BNCC por bimestre e planos de aula para professores em início de carreira.">
   <meta name="theme-color" content="#1d5c4f">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%231d5c4f'/%3E%3Ccircle cx='11' cy='15' r='5.5' fill='%23fff'/%3E%3Ccircle cx='21' cy='15' r='5.5' fill='%23fff'/%3E%3Ccircle cx='11.5' cy='15.5' r='2.6' fill='%23142231'/%3E%3Ccircle cx='21.5' cy='15.5' r='2.6' fill='%23142231'/%3E%3Cpath d='M16 19l-2.2 2.6h4.4z' fill='%23f2a33a'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/png" href="assets/img/sofia-3d/favicon.png">
+  <link rel="apple-touch-icon" href="assets/img/sofia-3d/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/base.css?v=11">
-  <link rel="stylesheet" href="assets/css/site.css?v=11">
+  <link rel="stylesheet" href="assets/css/site.css?v=13">
+  <link rel="preload" as="image" href="assets/img/sofia-3d/rig/body.png?v=9">
 </head>
 <body class="site">
 <div class="read-progress" id="readProgress"></div>
@@ -84,7 +86,7 @@
       <div class="fcard fc-next"><div class="lbl">Próxima aula · qua, 08:40</div><b>6º A · Matemática</b><span class="code">EF06MA03</span> <span style="color:var(--muted)">problemas com naturais</span><div class="bar2"><i></i></div></div>
       <div class="fcard fc-toast">✓ Grade montada sem choque de horário</div>
 
-      <div class="hero-owl" id="heroOwl" data-owl data-owl-pose="wave" title="Clique na Sofia"></div>
+      <div class="hero-owl" id="heroOwl" data-owl data-owl-pose="wave" data-owl-delay="1700" title="Clique na Sofia"></div>
       <div class="bubble" id="heroBubble" aria-live="polite"><span class="tx"></span><span class="caret"></span></div>
       <span class="owl-hint">psiu, clica em mim!</span>
     </div>
@@ -189,7 +191,7 @@
     </div>
   </div>
   <div class="chat" data-reveal="right" id="chat">
-    <div class="chat-h"><div class="av"><div data-owl id="chatOwl"></div></div><div><b>Sofia</b><small>● montando seu ano com você</small></div><span class="step" id="chatStep">Pergunta 1 de 15</span></div>
+    <div class="chat-h"><div class="av"><div data-owl data-owl-view="head" id="chatOwl"></div></div><div><b>Sofia</b><small>● montando seu ano com você</small></div><span class="step" id="chatStep">Pergunta 1 de 15</span></div>
     <div class="chat-prog"><i id="chatProg"></i></div>
     <div class="chat-b" id="chatBody"></div>
   </div>
@@ -312,7 +314,8 @@
   <div class="legal"><span>© 2026 ProfSimple · Protótipo para apresentação.</span><span>Habilidades: Base Nacional Comum Curricular (MEC). Dados estruturados: <a href="https://github.com/bncc-dev/bncc-dados" target="_blank" rel="noopener">bncc.dev</a> (CC BY 4.0).</span></div>
 </div></footer>
 
-<script src="assets/js/owl.js?v=11"></script>
-<script src="assets/js/site.js?v=11"></script>
+<script src="assets/js/sofia-rig.js?v=10"></script>
+<script src="assets/js/owl.js?v=15"></script>
+<script src="assets/js/site.js?v=13"></script>
 </body>
 </html>

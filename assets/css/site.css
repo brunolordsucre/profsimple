@@ -136,9 +136,9 @@ body.site { background: #fbfaf6; overflow-x: hidden; }
 @keyframes fcIn { from { opacity: 0; transform: translateY(20px) scale(.9); } to { opacity: 1; transform: none; } }
 @keyframes bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -8px; } }
 
-.hero-owl { position: absolute; left: -44px; bottom: 0; width: 184px; z-index: 4; opacity: 0; animation: owlIn 1s var(--spring) 1s forwards; cursor: pointer; }
+.hero-owl { position: absolute; left: -44px; bottom: 0; width: 196px; z-index: 4; opacity: 0; animation: owlIn 1s var(--spring) 1s forwards; cursor: pointer; }
 @keyframes owlIn { from { opacity: 0; transform: translateY(60px) scale(.8); } to { opacity: 1; transform: none; } }
-.bubble { position: absolute; left: 132px; bottom: 112px; z-index: 5; background: #fff; border: 1.5px solid var(--ink); border-radius: 18px 18px 18px 4px; padding: 12px 16px; font-weight: 700; font-size: 15px; min-width: 210px; max-width: 280px; box-shadow: 4px 4px 0 var(--ink); opacity: 0; animation: fcIn .6s var(--spring) 1.7s forwards; }
+.bubble { position: absolute; left: 136px; bottom: 150px; z-index: 5; background: #fff; border: 1.5px solid var(--ink); border-radius: 18px 18px 18px 4px; padding: 12px 16px; font-weight: 700; font-size: 15px; min-width: 210px; max-width: 280px; box-shadow: 4px 4px 0 var(--ink); opacity: 0; animation: fcIn .6s var(--spring) 1.7s forwards; }
 .bubble .caret { display: inline-block; width: 2px; height: 1em; background: var(--lousa); vertical-align: -2px; margin-left: 2px; animation: caret 1s steps(1) infinite; }
 @keyframes caret { 50% { opacity: 0; } }
 
@@ -270,7 +270,7 @@ body.site { background: #fbfaf6; overflow-x: hidden; }
 .chat { background: #fff; border: 1px solid var(--line); border-radius: 24px; box-shadow: 0 30px 80px rgba(20,34,49,.12); overflow: hidden; }
 .chat-h { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--line-2); background: #fcfbf8; }
 .chat-h .av { width: 46px; height: 46px; border-radius: 50%; background: var(--lousa-50); overflow: hidden; display: grid; place-items: end center; }
-.chat-h .av > div { width: 52px; margin-bottom: -10px; }
+.chat-h .av > div { width: 50px; margin-bottom: -5px; }
 .chat-h b { display: block; font-size: 15px; }
 .chat-h small { color: var(--lousa); font-weight: 650; font-size: 12.5px; }
 .chat-h .step { margin-left: auto; font-size: 12.5px; font-weight: 800; color: var(--muted); }
@@ -379,7 +379,7 @@ body.site { background: #fbfaf6; overflow-x: hidden; }
 .final2 .ctas { display: flex; gap: 12px; flex-wrap: wrap; padding-bottom: 110px; }
 .final2 .btn-ghost2 { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.25); }
 .final2 .btn-ghost2:hover { background: rgba(255,255,255,.08); }
-.final-owl { width: min(340px, 100%); justify-self: center; position: relative; }
+.final-owl { width: min(250px, 100%); justify-self: center; position: relative; }
 .final-owl .bubble { left: auto; right: 60%; bottom: 90%; opacity: 1; animation: none; color: var(--ink); white-space: nowrap; min-width: 0; border-radius: 18px 18px 4px 18px; box-shadow: 4px 4px 0 var(--giz); border-color: var(--giz); }
 .confetti { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .confetti i { position: absolute; top: -20px; width: 10px; height: 14px; border-radius: 3px; opacity: 0; }
@@ -446,7 +446,7 @@ main, .foot2 { overflow-x: clip; }
   .nums > div:nth-child(2) { border-right: 0; }
   .nums > div:nth-child(-n+2) { border-bottom: 1px solid var(--line-2); }
   .foot2 .cols { grid-template-columns: 1fr 1fr; }
-  .final-owl { width: 260px; }
+  .final-owl { width: 220px; }
   .final2 .ctas { padding-bottom: 30px; }
 }
 @media (max-width: 600px) {
@@ -462,8 +462,8 @@ main, .foot2 { overflow-x: clip; }
   .win { width: 100%; top: 34px; }
   .win-body { grid-template-columns: 1fr; }
   .wb-side { display: none; }
-  .hero-owl { width: 132px; left: -8px; bottom: 0; }
-  .bubble { left: 112px; bottom: 74px; min-width: 0; max-width: 220px; font-size: 13.5px; }
+  .hero-owl { width: 140px; left: -14px; bottom: 0; }
+  .bubble { left: 100px; bottom: 104px; min-width: 0; max-width: 220px; font-size: 13.5px; }
   .fc-toast { display: none; }
   .fc-next { display: none; }
   .fc-days { right: 0; top: -10px; }

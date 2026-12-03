@@ -39,6 +39,9 @@
     },
   };
 
+  // enquadramentos: full (com espaço para efeitos), body (corpo justo), head (só a cabeça, para avatares)
+  const VIEWS = { full: G.vb, body: [-50, -46, 404, 616], head: [-6, -12, 316, 300] };
+
   let uid = 0;
   const el = (tag, attrs, parent) => {
     const n = document.createElementNS(NS, tag);
@@ -57,7 +60,7 @@
 
   class Sofia {
     constructor(host, opts) {
-      this.host = host; this.o = Object.assign({ interactive: true, autoSleep: true, size: null }, opts || {});
+      this.host = host; this.o = Object.assign({ interactive: true, autoSleep: true, view: 'full', cloud: true }, opts || {});
       this.id = 'sf' + (++uid);
       this.token = 0; this.loops = {}; this.particles = []; this.time = 0;
       this.pointer = null; this.lastPointer = 0; this.lastAction = performance.now();
@@ -76,15 +79,16 @@
       this.build();
       this.loopFrame = this.loopFrame.bind(this);
       this.visible = true;
-      if ('IntersectionObserver' in window) new IntersectionObserver((es) => { this.visible = es[0].isIntersecting; if (this.visible) this.kick(); }).observe(host);
+      if ('IntersectionObserver' in window) { this.io = new IntersectionObserver((es) => { this.visible = es[es.length - 1].isIntersecting; if (this.visible) this.kick(); }); this.io.observe(host); }
       this.bindInput();
       this.kick();
     }
 
     /* ---------- montagem do SVG ---------- */
     build() {
-      const id = this.id, [vx, vy, vw, vh] = G.vb;
-      const svg = this.svg = el('svg', { viewBox: `${vx} ${vy} ${vw} ${vh}`, class: 'sofia-rig', role: 'img', 'aria-label': 'Sofia, a coruja professora', style: 'width:100%;height:100%;display:block;overflow:visible;touch-action:manipulation' });
+      const id = this.id, view = Array.isArray(this.o.view) ? this.o.view : (VIEWS[this.o.view] || G.vb), [vx, vy, vw, vh] = view;
+      const clip = this.o.view === 'head';
+      const svg = this.svg = el('svg', { viewBox: `${vx} ${vy} ${vw} ${vh}`, class: 'sofia-rig', role: 'img', 'aria-label': 'Sofia, a coruja professora', style: `width:100%;height:100%;display:block;overflow:${clip ? 'hidden' : 'visible'};touch-action:manipulation` });
       const defs = el('defs', null, svg);
       // máscaras: cabeça (acima do pescoço) e corpo (abaixo), com borda suave
       const lg = (gid, stops) => { const g = el('linearGradient', { id: gid, gradientUnits: 'userSpaceOnUse', x1: 0, y1: 0, x2: 0, y2: G.body.h }, defs); stops.forEach(([o, c]) => el('stop', { offset: o, 'stop-color': c }, g)); };
@@ -119,6 +123,7 @@
       this.shadow = el('ellipse', { cx: G.feet.x, cy: G.feet.y + 2, rx: 92, ry: 13, fill: 'rgba(60,35,20,.22)', filter: `url(#${id}blur)` }, svg);
       // pensamento (atrás de tudo à direita da cabeça)
       this.thinkG = this.buildThought(svg);
+      if (!this.o.cloud) this.thinkG.setAttribute('display', 'none');
       // corpo inteiro
       this.fxBack = el('g', { 'pointer-events': 'none' }, svg);
       this.bodyG = el('g', null, svg);
@@ -193,7 +198,7 @@
       this.svg.addEventListener('click', () => {
         if (this.loops.sleep) { this.loop('sleep', false); return this.play('surprise'); }
         const pick = ['cheer', 'wink', 'love', 'wave', 'dance', 'surprise'];
-        this.play(pick[(this.clicks = (this.clicks || 0) + 1) % pick.length]);
+        this.play(pick[(this.clicks = (this.clicks == null ? -1 : this.clicks) + 1) % pick.length]);
       });
     }
 
@@ -339,6 +344,7 @@
     kick() { if (!this.raf && this.visible) { this.prev = performance.now(); this.raf = requestAnimationFrame(this.loopFrame); } }
     loopFrame(now) {
       this.raf = 0;
+      if (this.dead) return;
       const dt = Math.min(0.1, Math.max(0, (now - this.prev) / 1000)); this.prev = now; this.time += dt;
       this.update(dt, now);
       this.render(now);
@@ -478,7 +484,7 @@
       this.thinkG.setAttribute('transform', `translate(${(1 - th) * -30} ${(1 - th) * 30 + Math.sin(t * 1.6) * 3}) scale(${0.85 + th * 0.15})`);
       if (th > 0.05) this.dots.forEach((d, k) => d.setAttribute('opacity', (0.35 + 0.65 * Math.max(0, Math.sin(t * 5 - k * 0.9))).toFixed(2)));
     }
-    destroy() { cancelAnimationFrame(this.raf); window.removeEventListener('pointermove', this.onMove); this.host.innerHTML = ''; }
+    destroy() { this.dead = true; this.token++; cancelAnimationFrame(this.raf); if (this.io) this.io.disconnect(); if (this.onMove) window.removeEventListener('pointermove', this.onMove); this.particles.forEach((q) => q.g.remove()); this.particles = []; if (this.host.sofia === this) delete this.host.sofia; }
   }
 
   const SofiaRig = {

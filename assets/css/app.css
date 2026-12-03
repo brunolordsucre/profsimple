@@ -280,10 +280,10 @@ details.cg li { margin-bottom: 8px; }
 .ob-bubble strong { color: var(--ink); display: block; font-size: 15px; margin-bottom: 3px; }
 .ob-bubble::after { content: ""; position: absolute; left: 40px; bottom: -11px; border-style: solid; border-width: 12px 6px 0 6px; border-color: #fff transparent transparent transparent; }
 .ob-bubble.pop { animation: sofiaPop .5s cubic-bezier(.3,1.5,.5,1); }
-.ob-owl { width: 118px; margin: 6px 0 -8px 8px; }
+.ob-owl { width: 132px; margin: 6px 0 -8px 8px; }
 @keyframes sofiaPop { from { opacity: 0; transform: translateY(10px) scale(.95); } to { opacity: 1; transform: none; } }
 .gen-head { display: flex; align-items: flex-end; gap: 10px; }
-.gen-owl { width: 118px; }
+.gen-owl { width: 132px; }
 .gen-say { background: #fff; color: var(--ink); font-weight: 750; padding: 10px 14px; border-radius: 16px 16px 16px 4px; margin-bottom: 92px; box-shadow: 4px 4px 0 var(--giz); animation: sofiaPop .5s cubic-bezier(.3,1.5,.5,1) .2s both; }
 .tip-sofia { display: flex; gap: 14px; align-items: flex-start; }
 .tip-owl { width: 64px; flex: none; margin: -2px 0 -6px; }

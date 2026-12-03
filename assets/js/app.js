@@ -124,7 +124,7 @@
         <div style="display:flex;flex-direction:column;gap:16px">
           <div class="card card-pad"><h3>Seus primeiros passos</h3><div class="muted" style="font-size:13px;margin-bottom:10px">Na ordem do que mais te preocupa</div>
             <div class="check-list">${order.map((k) => { const [t, d, href, ok] = all[k]; return `<a class="check-item ${ok ? 'done' : ''}" href="${href}"><span class="ci"></span><span><div class="ct">${t}</div><div class="cd">${d}</div></span></a>`; }).join('')}</div></div>
-          ${isBeginner() ? `<div class="tip tip-sofia"><div class="tip-owl" data-owl></div><div><h4>Dica da Sofia</h4><p>${tip}</p></div></div>` : ''}
+          ${isBeginner() ? `<div class="tip tip-sofia"><div class="tip-owl" data-owl data-owl-view="head" data-owl-pose="wink" data-owl-delay="700"></div><div><h4>Dica da Sofia</h4><p>${tip}</p></div></div>` : ''}
         </div>
       </div>`;
   }

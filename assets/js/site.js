@@ -141,14 +141,11 @@
     }
   }
   if (heroOwl) {
-    let busy = false;
     heroOwl.addEventListener('click', () => {
       const hint = $('.owl-hint'); if (hint) hint.remove();
       const r = heroOwl.getBoundingClientRect();
       burst(r.left + r.width / 2, r.top + r.height * 0.35);
-      if (busy) return; busy = true;
-      OW().pose(heroOwl, 'cheer');
-      setTimeout(() => { OW().pose(heroOwl, 'wave'); busy = false; }, 1800);
+      // a própria Sofia escolhe a reação (comemora, pisca, se apaixona, acena, dança...)
     });
   }
 
