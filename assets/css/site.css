@@ -488,3 +488,9 @@ main, .foot2 { overflow-x: clip; }
   [data-reveal] { opacity: 1; transform: none; }
   .mq-row { animation: none; }
 }
+
+/* teste de 7 dias (05/12): um plano e o card das escolas; 3 números no "Por que agora" */
+.prices2.dois { grid-template-columns: repeat(2, minmax(0, 420px)); justify-content: center; }
+.pr-assinar { display: block; text-align: center; margin-top: 10px; font-size: 14px; font-weight: 700; color: var(--ink-2, #3b4a54); }
+.bstats > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+@media (max-width: 880px) { .prices2.dois { grid-template-columns: 1fr; } }

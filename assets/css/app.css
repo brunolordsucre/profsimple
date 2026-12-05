@@ -615,3 +615,117 @@ details.cg li { margin-bottom: 8px; }
 #print-root .pitin { font-size: 10.5pt; margin: 4px 0 8px; }
 #print-root .pitin p { margin: 2px 0; }
 #print-root .pitin ul { margin: 2px 0 6px 18px; padding: 0; }
+
+/* aulas criadas pelo ProfSimple (05/12) */
+.auto-selo { display: flex; flex-direction: column; gap: 2px; background: var(--giz-100); border: 1px solid #efdca0; border-radius: 10px; padding: 9px 12px; margin-bottom: 12px; font-size: 12.5px; line-height: 1.4; color: var(--ink-2); }
+.auto-selo b { font-size: 13px; color: var(--ink); }
+
+/* teste de 7 dias e só leitura (05/12) */
+.teste-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 13px; padding: 6px 2px; margin-bottom: 10px; }
+.teste-bar.fim, .teste-bar.leitura { background: var(--giz-100); border: 1px solid #efdca0; border-radius: 10px; padding: 9px 12px; font-size: 13.5px; color: var(--ink); }
+.teste-bar.leitura { background: var(--paper); border-color: var(--line); }
+.ob-teste { margin: 0 0 16px; font-size: 13.5px; }
+.drawer-f.fase-leitura { display: flex; align-items: center; gap: 12px; }
+.drawer-f.fase-leitura .fase-espera { text-align: left; }
+body.so-leitura .hab-act, body.so-leitura .item-acts, body.so-leitura .add-hab, body.so-leitura .item-add, body.so-leitura [data-act="redistribute"],
+body.so-leitura [data-act="item-rel"], body.so-leitura [data-act="ev-add"], body.so-leitura [data-act="ev-del"], body.so-leitura [data-act="auto-grade"],
+body.so-leitura [data-act="apply-atribs"], body.so-leitura [data-act="redo-ob"], body.so-leitura [data-act="outro-novo"], body.so-leitura [data-act="outro-editar"],
+body.so-leitura [data-act="copy-plan"], body.so-leitura [data-act="bncc-add"], body.so-leitura [data-restore],
+body.so-leitura [data-act="dupla-separar"], body.so-leitura [data-act="dupla-juntar"], body.so-leitura [data-act="ajustar-tempos"] { display: none !important; }
+
+/* ---------- material da aula (parte 3, launch/engenharia/16) ---------- */
+.mat-slot:empty { display: none; }
+.mat-card { border: 1px solid var(--lousa-100); background: var(--lousa-50); border-radius: var(--radius); padding: 14px 16px; margin: 12px 0; }
+.mat-dev { background: var(--giz-100); color: #5a4507; font-size: 12.5px; border-radius: 8px; padding: 6px 10px; margin-bottom: 10px; }
+.mat-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mat-h h3 { margin: 0; font-size: 16px; }
+.mat-selo { font-size: 11.5px; font-weight: 700; background: var(--giz-100); color: #5a4507; border-radius: 6px; padding: 2px 8px; }
+.mat-n { display: flex; gap: 16px; flex-wrap: wrap; font-size: 14px; margin-top: 6px; }
+.mat-m { font-size: 12.5px; margin-top: 2px; }
+.mat-acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.mat-print { font-size: 13px; margin-top: 8px; color: var(--ink-2); }
+.mat-aviso { font-size: 12.5px; color: var(--ink-2); margin: 10px 0 2px; }
+.mat-v { font-size: 12.5px; color: var(--muted); }
+.mat-v a { color: var(--lousa); font-weight: 700; }
+.mat-sobre { margin-top: 8px; font-size: 12.5px; color: var(--ink-2); }
+.mat-sobre summary { cursor: pointer; font-weight: 700; color: var(--lousa); }
+.mat-sobre p { margin: 6px 0; }
+
+/* apresentar: o slide é desenhado em 1280 × 720 e escalado (material.js) */
+.mat-show { position: fixed; inset: 0; z-index: 80; background: #0b1f1b; display: flex; flex-direction: column; color: #fff; }
+.ms-bar { display: flex; align-items: center; gap: 10px; padding: 6px 10px; font-size: 13px; flex: none; }
+.ms-ref { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .8; }
+.ms-cont { font-weight: 700; font-variant-numeric: tabular-nums; }
+.ms-teste { background: var(--giz-100); color: #5a4507; font-size: 12px; font-weight: 700; border-radius: 6px; padding: 3px 8px; white-space: nowrap; }
+@media (max-width: 600px) { .ms-teste { display: none; } }
+.ms-b { background: rgba(255,255,255,.12); color: #fff; border: 0; border-radius: 8px; padding: 6px 10px; font: inherit; font-weight: 700; cursor: pointer; text-decoration: none; }
+.ms-b[aria-pressed="true"] { background: var(--giz); color: var(--ink); }
+.ms-palco { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.ms-quadro { position: absolute; left: 50%; top: 50%; width: 1280px; height: 720px; transform-origin: center center; }
+.ms-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 64px; border: 0; border-radius: 10px; background: rgba(255,255,255,.14); color: #fff; font-size: 34px; cursor: pointer; }
+.ms-nav:disabled { opacity: .2; cursor: default; }
+.ms-nav.ant { left: 8px; } .ms-nav.prox { right: 8px; }
+.ms-notas { flex: none; max-height: 30vh; overflow: auto; background: #fff; color: var(--ink); font-size: 15px; line-height: 1.45; padding: 10px 14px; }
+.mslide { width: 1280px; height: 720px; box-sizing: border-box; padding: 60px 96px; background: #fff; color: var(--ink); position: relative; overflow: hidden; font-family: var(--font); font-size: 34px; line-height: 1.35; }
+.mslide .ms-k { font-size: 20px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--lousa-500); }
+.mslide h2 { font-size: 54px; line-height: 1.15; margin: 10px 0 22px; letter-spacing: -.01em; }
+.mslide p { margin: 0 0 18px; }
+.mslide ul, .mslide ol { margin: 0 0 18px; padding-left: 1.2em; }
+.mslide li { margin-bottom: 10px; }
+.mslide.capa { background: var(--lousa-900); color: #fff; display: flex; flex-direction: column; justify-content: center; }
+.mslide.capa .ms-k { color: var(--giz); }
+.mslide.capa h2 { font-size: 72px; }
+.mslide.capa p { font-size: 32px; opacity: .85; }
+.mslide.saida { background: var(--lousa-50); display: flex; flex-direction: column; justify-content: center; }
+.mslide .ms-q { font-size: 48px; font-weight: 700; color: var(--lousa-700); }
+.mslide .mtab { border-collapse: collapse; font-size: 30px; margin: 6px 0 18px; }
+.mslide .mtab th, .mslide .mtab td { border: 2px solid #9aa7b3; padding: 8px 22px; text-align: center; }
+.mslide .mtab th { background: var(--lousa-50); }
+.mslide .mfig { display: block; width: 960px; max-width: 100%; height: auto; }
+.ms-sofia { position: absolute; right: 40px; bottom: 36px; max-width: 520px; display: flex; align-items: flex-end; gap: 10px; }
+.ms-sofia img { width: 84px; height: auto; flex: none; }
+.ms-sofia span { background: var(--giz); border-radius: 22px 22px 22px 6px; padding: 14px 18px; font-size: 24px; line-height: 1.3; }
+
+/* folha de atividades e gabarito (tela e impressão) */
+.mat-folha-modal .modal { width: min(820px, calc(100% - 24px)); z-index: 71; }
+.mat-folha-modal .overlay { z-index: 70; }
+.mfolha, .mgab { background: #fff; color: var(--ink); font-size: 14.5px; line-height: 1.45; }
+.mf-tela .mfolha + .mfolha, .mf-gab-tela .mgab { border-top: 2px dashed var(--line); margin-top: 18px; padding-top: 14px; }
+.mf-cab { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; margin-bottom: 10px; }
+.mfolha h2, .mgab h2 { font-size: 19px; margin: 4px 0 4px; }
+.mf-sec h3 { font-size: 15px; margin: 14px 0 4px; }
+.mf-inst { font-size: 13.5px; color: var(--ink-2); margin: 0 0 6px; }
+.mf-q { display: flex; gap: 8px; margin: 10px 0; break-inside: avoid; }
+.mf-q p { margin: 0 0 4px; }
+.mf-n { flex: none; min-width: 20px; }
+.mf-q > div { flex: 1; min-width: 0; }
+.mf-itens { margin: 4px 0; padding-left: 1.3em; }
+.mf-itens li { margin: 4px 0; }
+.mf-linha { height: 26px; border-bottom: 1px dashed #9aa7b3; }
+.mf-gab { background: var(--lousa-50); border-left: 4px solid var(--lousa); padding: 3px 8px; margin: 3px 0; font-size: 13.5px; }
+.mfolha .mtab, .mgab .mtab { border-collapse: collapse; margin: 6px 0; font-size: 13.5px; width: auto; }
+.mfolha .mtab th, .mfolha .mtab td { border: 1px solid #889; padding: 3px 10px; text-align: center; }
+.mfolha .mfig { display: block; width: 100%; max-width: 460px; height: auto; margin: 4px 0; }
+.mg-selo { display: inline-block; font-size: 11.5px; font-weight: 700; background: var(--giz-100); color: #5a4507; border-radius: 6px; padding: 2px 8px; }
+.mf-rod { margin-top: 14px; font-size: 10.5px; color: var(--muted); }
+@media print {
+  #print-root .mtab { width: auto; }
+  #print-root .mfolha h2, #print-root .mgab h2 { border: 0; font-size: 17px; }
+  #print-root .mf-sec h3 { font-size: 13.5px; }
+  #print-root .mf-linha { height: 30px; }
+  #print-root .mf-gab, #print-root .mg-selo, #print-root .mslide { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #print-root .mp-slide { break-inside: avoid; margin-bottom: 4mm; }
+  #print-root .mp-moldura { overflow: hidden; border: 1px solid #c9d0d6; }
+  #print-root .mp-1 .mp-moldura { width: 1040px; height: 585px; }
+  #print-root .mp-1 .mp-quadro { transform: scale(.8125); transform-origin: top left; width: 1280px; height: 720px; }
+  #print-root .mp-2 .mp-moldura { width: 704px; height: 396px; }
+  #print-root .mp-2 .mp-quadro { transform: scale(.55); transform-origin: top left; width: 1280px; height: 720px; }
+  #print-root .mp-notas { font-size: 11px; margin-top: 2mm; }
+  #print-root .mp-rod { font-size: 9.5px; color: #555; margin-top: 2mm; }
+  /* o slide impresso mantém o desenho da tela (as regras gerais do PDF valem para os outros documentos) */
+  #print-root .mslide h2 { font-size: 54px; margin: 10px 0 22px; padding: 0; border: 0; }
+  #print-root .mslide.capa h2 { font-size: 72px; }
+  #print-root .mslide .mtab { width: auto; font-size: 30px; }
+  #print-root .mslide .mtab th, #print-root .mslide .mtab td { border: 2px solid #9aa7b3; padding: 8px 22px; text-align: center; vertical-align: middle; }
+  #print-root .mfolha .mtab th, #print-root .mfolha .mtab td { text-align: center; padding: 3px 10px; }
+}

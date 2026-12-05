@@ -1,78 +1,77 @@
-/* ProfSimple · plano Grátis x Pro
-   Regras do Grátis (decisões do D1):
-   - grade e calendário completos;
-   - planejamento anual e planos de aula de 1 turma (todos os componentes dela);
-   - 10 planos de aula por mês: cada aula que ganha plano conta 1 no mês em que o plano foi criado;
-   - "Gerar rascunhos da semana" e "do período", PDF do planejamento e copiar entre turmas são do Pro (a grade imprime no Grátis);
-   - folha de chamada e diário do conteúdo dado: liberados no Grátis por enquanto (P.SO_PRO, decisão do Bruno).
-   O Pro vem da conta (my_entitlement no Supabase). Na demonstração, tudo fica liberado para mostrar o app.
-   Nada é apagado quando o plano muda: o que fica de fora só fica trancado até assinar. */
+/* ProfSimple · teste de 7 dias e assinatura (decisão do Bruno, 05/12; HoP 07bdae9d, parte 2). Não há mais plano Grátis.
+   - 7 dias corridos com tudo liberado, sem cartão, contados a partir do dia em que o professor monta o ano
+     (st.createdAt, que "Refazer as perguntas" mantém). Dia 1 = o dia em que montou; do 8º dia em diante, só leitura.
+   - Só leitura: o professor vê o ano, o planejamento e os planos, mas não edita, não exporta e não gera nada, até assinar.
+     Nada é apagado. Continuam funcionando (LGPD, art. 18, § 5º): "Baixar uma cópia dos meus dados", "Apagar tudo e
+     recomeçar" e, com conta, "Excluir minha conta".
+   - Vendas fechadas (sem link de pagamento em config.js): o prazo não bloqueia nada e nenhum aviso do teste aparece.
+   - Avisos (Jurídico 06, 1.2, aprovados pelo HoP): antes de começar (perguntas iniciais), contador discreto durante o
+     teste, aviso 1 ou 2 dias antes do fim e, no 8º dia, a tela com o preço e a garantia.
+   - A demonstração não muda: tudo liberado. A assinatura vem da conta (my_entitlement no Supabase).
+   O prazo fica no documento local por enquanto (createdAt): com conta, ele passa a vir do servidor
+   (launch/engenharia/15-aulas-prontas-e-teste.md). */
 'use strict';
 (function () {
   const CFG = window.PS_CONFIG || {};
   const CK = CFG.checkout || {};
   const esc = PS.esc;
-  const LIMITE = 10;
+  const DIAS_TESTE = 7;
   const INTENT = 'profsimple:quero-pro';
+  const VISTO = 'profsimple:aviso-leitura';
   const ss = { get: (k) => { try { return sessionStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { if (v == null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch { /* sem sessionStorage */ } } };
+  const pad = (n) => String(n).padStart(2, '0');
+  const diaLocal = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
-  const P = PS.plano = { LIMITE };
+  const P = PS.plano = { DIAS_TESTE };
   const st = () => PS.state;
-  const lim = () => { const s = st(); if (!s.limites) s.limites = { criados: {} }; if (!s.limites.criados) s.limites.criados = {}; return s.limites; };
 
   P.isDemo = () => PS.isDemo() || !!(st() && st().profile.demo);
-  P.isPro = () => P.isDemo() || !!(PS.cloud && PS.cloud.isPro && PS.cloud.isPro());
+  P.assinante = () => !!(PS.cloud && PS.cloud.isPro && PS.cloud.isPro());
+  P.vendasAbertas = () => !!(PS.cloud && PS.cloud.configured && (CK.mensal || CK.anual));
+  const checkoutAberto = P.vendasAbertas;
 
-  /* turma do Grátis: a escolhida no Perfil, ou a primeira */
-  P.turmaGratis = () => { const s = st(), id = s.limites && s.limites.turma; return s.turmas.some((t) => t.id === id) ? id : (s.turmas[0] && s.turmas[0].id); };
-  P.setTurmaGratis = (id) => { if (st().turmas.some((t) => t.id === id)) lim().turma = id; };
-  P.turmaLiberada = (turmaId) => P.isPro() || turmaId === P.turmaGratis();
-  P.atribLiberada = (atribId) => { const a = PS.atrib(atribId); return !!a && P.turmaLiberada(a.turmaId); };
-
-  /* contagem do mês (no fuso do aparelho) */
-  P.mes = () => PS.d.today().slice(0, 7);
-  P.mesNome = (m = P.mes()) => PS.MONTHS_LONG[Number(m.slice(5, 7)) - 1];
-  P.proximoMes = () => { const [y, m] = P.mes().split('-').map(Number); return m === 12 ? `1º de janeiro` : `1º de ${PS.MONTHS_LONG[m]}`; };
-  P.usados = () => { const c = st().limites && st().limites.criados && st().limites.criados[P.mes()]; return Array.isArray(c) ? c.length : 0; };
-  P.restantes = () => Math.max(0, LIMITE - P.usados());
-
-  /* pode criar o plano desta aula? editar um plano que já existe nunca conta */
-  P.motivoBloqueio = (L) => {
-    if (P.isPro()) return null;
-    if (!P.atribLiberada(L.atribId)) return 'turma';
-    if (PS.lessonData(L)) return null;
-    if (P.usados() >= LIMITE) return 'limite';
-    return null;
+  /* o teste: dia em que o ano foi montado (no fuso do aparelho), dias corridos e quantos faltam (7 no 1º dia, 0 no 8º) */
+  /* quem montou o ano antes da abertura das vendas começa o teste no dia da abertura (checkout.abertura, HoP 9ec8a49f) */
+  P.abertura = () => (/^\d{4}-\d{2}-\d{2}$/.test(CK.abertura || '') ? CK.abertura : '');
+  P.inicioTeste = (s = st()) => {
+    const d = s && s.createdAt ? new Date(s.createdAt) : null, montou = d && !isNaN(d) ? diaLocal(d) : PS.d.today(), ab = P.abertura();
+    return ab && ab > montou ? ab : montou;
   };
-  P.registrarCriacao = (lessonId) => {
-    const c = lim().criados, m = P.mes();
-    if (!c[m]) c[m] = [];
-    if (!c[m].includes(lessonId)) c[m].push(lessonId);
-  };
+  P.fimTeste = (s = st()) => PS.d.add(P.inicioTeste(s), DIAS_TESTE - 1); // o 7º dia, o último liberado
+  P.faltam = (s = st(), hoje = PS.d.today()) => Math.max(0, Math.min(DIAS_TESTE, DIAS_TESTE - PS.d.diff(P.inicioTeste(s), hoje)));
+  const valeOPrazo = () => !!st() && !P.isDemo() && P.vendasAbertas() && !P.assinante();
+  P.emTeste = () => valeOPrazo() && P.faltam() > 0;
+  P.soLeitura = () => valeOPrazo() && P.faltam() === 0;
+  /* tudo liberado? (o nome ficou do antigo Pro: as telas usam para PDF, copiar e criar) */
+  P.isPro = () => !P.soLeitura();
+  /* sem trancar turma nem contar planos: as funções ficam para as telas e para o app do celular */
+  P.turmaLiberada = () => true;
+  P.atribLiberada = (atribId) => !!PS.atrib(atribId);
+  P.liberado = () => !P.soLeitura();
+  P.motivoBloqueio = () => (P.soLeitura() ? 'leitura' : null);
+  P.registrarCriacao = () => {};
 
-  /* recursos que podem virar do Pro, sem mexer nas telas: true = só no Pro (o botão mostra 🔒 e a tela do Pro).
-     Hoje os dois ficam liberados no Grátis, até o Bruno decidir. */
-  P.SO_PRO = { chamada: false, diario: false };
-  P.liberado = (recurso) => P.isPro() || !P.SO_PRO[recurso];
   const soEI = () => !!st() && st().turmas.length > 0 && st().turmas.every((t) => t.etapa === 'EI');
-  const aula = () => (soEI() ? 'proposta' : 'aula');
-  const div = () => { const s = st(); return (s && s.profile && PS.DIVISOES[s.profile.divisao] && PS.DIVISOES[s.profile.divisao].nome) || 'bimestre'; };
+  const aulas = () => (soEI() ? 'propostas' : 'aulas');
+  const precos = () => (CK.precoMensal ? `${esc(CK.precoMensal)}/mês${CK.precoAnual ? ` ou ${esc(CK.precoAnual)}/ano` : ''}` : '');
+  const legalNoAr = () => !!(CFG.legal && CFG.legal.publicado);
+  const fmt = (iso) => PS.d.fmt(iso);
 
-  /* ---------- tela "Assine o Pro" ---------- */
+  /* ---------- textos (linguagem do Growth 07 e do Jurídico 06, 1.2) ---------- */
+  P.textos = {
+    antes: () => `Você tem 7 dias corridos com tudo liberado, sem cartão. No fim, não cobramos nada automaticamente. Depois do 7º dia, você continua vendo o que criou, mas para criar e editar precisa assinar${precos() ? `: ${precos()}` : ''}.${legalNoAr() ? ' Ao começar, você aceita os <a href="termos.html" target="_blank" rel="noopener">Termos de Uso</a> e a <a href="privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a>.' : ''}`,
+    contador: (n) => `Teste: ${n === 1 ? 'último dia' : `faltam ${n} dias`}`,
+    quaseFim: (n, fim) => `Seu teste termina ${n === 1 ? 'hoje' : `em ${fmt(fim)}`}. Nada será apagado. Para continuar criando e editando, assine.`,
+    leitura: 'Só leitura: seu teste de 7 dias terminou. Nada foi apagado.',
+    leituraDrawer: () => `Só leitura: para editar ${soEI() ? 'esta proposta' : 'este plano'}, assine.`,
+    semPlanoLeitura: () => `${soEI() ? 'Esta proposta não tem plano salvo' : 'Esta aula não tem plano salvo'}. Com a assinatura, o rascunho do ProfSimple aparece aqui de novo.`,
+  };
   const MOTIVOS = {
-    turma: ['O planejamento de outras turmas é do Pro', () => `No Grátis, você planeja 1 turma com todos os componentes dela: <b>${esc(PS.turma(P.turmaGratis())?.nome || '')}</b>. Dá para trocar qual é no Perfil. A grade e o calendário continuam completos.`],
-    limite: [() => `Você usou os ${LIMITE} planos de aula de ${P.mesNome()}`, () => `No Grátis, a contagem recomeça em ${P.proximoMes()}. Os planos que você já fez continuam abertos para editar.`],
-    semana: ['Rascunhos da semana em 1 clique é do Pro', () => `No Grátis, você gera o rascunho de cada aula, um por vez, dentro dos ${LIMITE} planos do mês.`],
-    periodo: ['Rascunhos do período inteiro é do Pro', () => `Com o Pro, você gera de uma vez o rascunho de todas as ${aula()}s sem plano do período e depois revisa cada uma. No Grátis, você gera o rascunho de cada ${aula()}, um por vez, dentro dos ${LIMITE} planos do mês.`],
-    chamada: ['Folha de chamada em PDF é do Pro', () => `Com o Pro, você imprime ou salva em PDF a folha de chamada de cada turma, com as datas de todas as ${aula()}s do período.`],
-    diario: [() => (soEI() ? 'Registro das propostas realizadas em PDF é do Pro' : 'Diário do conteúdo dado em PDF é do Pro'), () => (soEI() ? 'Com o Pro, você imprime ou salva em PDF o registro das propostas realizadas de cada turma, com a data, o tema e os objetivos.' : 'Com o Pro, você imprime ou salva em PDF o registro das aulas dadas de cada turma, com a data, o tema e as habilidades.')],
-    pdf: ['Exportar em PDF para a coordenação é do Pro', () => `Com o Pro, você exporta o planejamento anual, o planejamento do ${div()} e ${soEI() ? 'as propostas' : 'os planos de aula'} da semana ou do ${div()} inteiro. No Grátis, a grade horária pode ser impressa ou salva em PDF.`],
-    copiar: ['Copiar entre turmas é do Pro', () => 'Com o Pro, você copia o planejamento anual e os planos de aula para outra turma do mesmo ano e ajusta o que for diferente.'],
-    geral: ['Conheça o ProfSimple Pro', () => 'Para ter o ano inteiro planejado, em todas as turmas.'],
+    leitura: ['Seu teste de 7 dias terminou', () => `Nada foi apagado. Você continua vendo o seu ano, o planejamento e ${soEI() ? 'as propostas que salvou' : 'os planos de aula que salvou'}, e pode exportar em PDF o que salvou. Para editar, criar ${aulas()} e usar os rascunhos do ProfSimple, assine. No Perfil, você pode baixar uma cópia dos seus dados ou apagar tudo${PS.cloud && PS.cloud.user ? ' e excluir a sua conta' : ''}.`],
+    geral: ['Assine o ProfSimple', () => `Para ter o ano inteiro organizado, em todas as turmas.${P.emTeste() ? ` Você está no teste, com tudo liberado: ${P.faltam() === 1 ? 'hoje é o último dia' : `faltam ${P.faltam()} dias`}.` : ''}`],
     continuar: ['Continuar para o pagamento', () => 'Pronto, você entrou. Escolha o plano para ir ao pagamento.'],
   };
-  const BENEFICIOS = ['Todas as suas turmas, com planejamento anual e planos de aula', 'Planos de aula ilimitados', 'Rascunhos da semana ou do período inteiro em 1 clique', () => `Exportar em PDF para a coordenação: planejamento anual, do ${div()} e ${soEI() ? 'propostas' : 'planos de aula'}`, 'Copiar planos entre turmas'];
-  const val = (v) => (typeof v === 'function' ? v() : v);
+  const BENEFICIOS = ['Ano montado com a Sofia em 15 perguntas', 'Grade horária e calendário letivo, com os feriados nacionais e do seu estado', 'Planejamento anual de todas as turmas e redes', 'Rascunho do plano em todas as aulas, para você revisar', 'Folha de chamada para imprimir, sem nomes de alunos, e diário do conteúdo dado', 'Planejamento e grade em PDF para a coordenação', 'Copiar planos entre turmas'];
 
   P.contatoHTML = () => {
     const c = CFG.contato || {}, out = [];
@@ -80,12 +79,14 @@
     if (c.email) out.push(`<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>`);
     return out.join(' ou ');
   };
-  const checkoutAberto = () => !!(PS.cloud && PS.cloud.configured && (CK.mensal || CK.anual));
 
+  /* tela de assinar. No modo só leitura, qualquer motivo vira a tela do 8º dia (preço, renovação, cancelamento e garantia). */
   P.upsell = (motivo = 'geral') => {
     P.fechar();
+    if (P.soLeitura() && motivo !== 'continuar') motivo = 'leitura';
+    else if (!MOTIVOS[motivo]) motivo = 'geral';
     if (!P.isDemo()) window.PS_METRICAS && PS_METRICAS.track('upsell_' + motivo);
-    const [t, d] = MOTIVOS[motivo] || MOTIVOS.geral;
+    const [t, d] = MOTIVOS[motivo];
     const box = document.createElement('div');
     box.className = 'pro-modal'; box.dataset.motivo = motivo;
     const aberto = checkoutAberto(), contato = P.contatoHTML();
@@ -93,20 +94,22 @@
       ? `${CK.anual ? `<button class="btn btn-giz" data-pro="anual">Assinar o anual · ${esc(CK.precoAnual || '')}/ano</button>` : ''}${CK.mensal ? `<button class="btn btn-primary" data-pro="mensal">Assinar o mensal · ${esc(CK.precoMensal || '')}/mês</button>` : ''}`
       : '';
     box.innerHTML = `<div class="overlay" data-pro="fechar"></div><div class="modal" role="dialog" aria-modal="true" aria-labelledby="pro-t">
-      <div class="modal-h"><h2 id="pro-t">${motivo === 'geral' || motivo === 'continuar' ? '⭐' : '🔒'} ${esc(val(t))}</h2><button class="icon-btn" data-pro="fechar" aria-label="Fechar">${PS.ICON.x}</button></div>
+      <div class="modal-h"><h2 id="pro-t">${esc(t)}</h2><button class="icon-btn" data-pro="fechar" aria-label="Fechar">${PS.ICON.x}</button></div>
       <div class="modal-b">
-        <p style="margin-top:0">${val(d)}</p>
-        <div class="pro-box"><div class="pro-h"><b>ProfSimple Pro</b>${CK.precoMensal ? `<span>${esc(CK.precoMensal)}/mês${CK.precoAnual ? ` ou ${esc(CK.precoAnual)}/ano` : ''}</span>` : ''}</div>
-          <ul>${BENEFICIOS.map((b) => `<li>${val(b)}</li>`).join('')}</ul></div>
+        <p style="margin-top:0">${d()}</p>
+        <div class="pro-box"><div class="pro-h"><b>ProfSimple</b>${precos() ? `<span>${precos()}</span>` : ''}</div>
+          <ul>${BENEFICIOS.map((b) => `<li>${b}</li>`).join('')}</ul></div>
         ${aberto ? '' : `<div class="callout info" style="margin-top:12px"><span>ℹ️</span><span>A assinatura ainda não está aberta.${contato ? ` Quer avisar que tem interesse? Fale com a gente: ${contato}.` : ' Volte em breve.'}</span></div>`}
-        ${aberto && PS.cloud && !PS.cloud.user ? '<p class="muted" style="font-size:13px;margin:12px 0 0">Para assinar, você entra com o seu e-mail primeiro: o Pro fica ligado à sua conta e o seu ano letivo vai junto.</p>' : ''}
+        ${aberto && PS.cloud && !PS.cloud.user ? '<p class="muted" style="font-size:13px;margin:12px 0 0">Para assinar, você entra com o seu e-mail primeiro: a assinatura fica ligada à sua conta e o seu ano letivo vai junto.</p>' : ''}
         <div class="pro-acts">${botoes}<button class="btn btn-ghost" data-pro="fechar">Agora não</button></div>
-        ${aberto ? '<p class="muted" style="font-size:12.5px;margin:10px 0 0">Cancele quando quiser. 7 dias para pedir reembolso, sem perguntas.<br>Ao assinar, você aceita os <a href="termos.html" target="_blank" rel="noopener">Termos de Uso</a> e a <a href="reembolso.html" target="_blank" rel="noopener">Política de Cancelamento e Reembolso</a>.</p>' : ''}
+        ${aberto ? `<p class="muted" style="font-size:12.5px;margin:10px 0 0">A assinatura renova sozinha a cada mês ou a cada ano. Cancele quando quiser. 7 dias para pedir reembolso depois de assinar.${legalNoAr() ? '<br>Ao assinar, você aceita os <a href="termos.html" target="_blank" rel="noopener">Termos de Uso</a> e a <a href="reembolso.html" target="_blank" rel="noopener">Política de Cancelamento e Reembolso</a>.' : ''}</p>` : ''}
       </div></div>`;
     document.body.appendChild(box);
     setTimeout(() => box.querySelector('[data-pro="anual"],[data-pro="mensal"],[data-pro="fechar"].btn')?.focus(), 30);
   };
   P.fechar = () => document.querySelectorAll('.pro-modal').forEach((b) => b.remove());
+  /* no 8º dia, a tela abre sozinha uma vez por sessão */
+  P.avisoLeitura = () => { if (P.soLeitura() && !ss.get(VISTO) && !document.querySelector('.pro-modal')) { ss.set(VISTO, '1'); P.upsell('leitura'); } };
 
   /* ---------- pagamento (link da plataforma, configurado em config.js) ---------- */
   P.urlCheckout = (ciclo) => {
@@ -129,7 +132,7 @@
   };
   P.querPro = () => ss.get(INTENT);
   /* depois de entrar, retoma a assinatura com um clique (não redireciona sozinho para o pagamento) */
-  P.retomar = () => { if (ss.get(INTENT) && PS.cloud && PS.cloud.user) { ss.set(INTENT, null); if (!P.isPro()) P.upsell('continuar'); } };
+  P.retomar = () => { if (ss.get(INTENT) && PS.cloud && PS.cloud.user) { ss.set(INTENT, null); if (!P.assinante()) P.upsell('continuar'); } };
 
   /* volta do pagamento: #/assinatura (configurar como "página de obrigado" na plataforma) */
   P.renderRetorno = () => {
@@ -137,14 +140,14 @@
     const cloud = PS.cloud;
     const box = (body) => { root.innerHTML = `<div class="auth"><div class="auth-card"><a class="logo" href="index.html"><span>Prof<b>Simple</b></span></a>${body}</div></div>`; };
     if (!cloud.configured) { box('<h1>Assinatura</h1><p class="muted">As contas ainda não estão ligadas neste endereço.</p><a class="btn btn-primary" href="#/inicio">Ir para o app</a>'); return; }
-    if (!cloud.user) { ss.set(INTENT, null); box('<h1>Quase lá</h1><p>Entre com <b>o mesmo e-mail que você usou no pagamento</b> para ligar o Pro à sua conta.</p><a class="btn btn-primary" href="#/entrar">Entrar</a>'); return; }
+    if (!cloud.user) { ss.set(INTENT, null); box('<h1>Quase lá</h1><p>Entre com <b>o mesmo e-mail que você usou no pagamento</b> para ligar a assinatura à sua conta.</p><a class="btn btn-primary" href="#/entrar">Entrar</a>'); return; }
     const tick = async (n) => {
       if (location.hash.replace(/^#\/?/, '') !== 'assinatura') return;
       await cloud.refreshPlan();
-      if (cloud.isPro()) { window.PS_METRICAS && PS_METRICAS.track('pro_confirmado'); box(`<h1>Pronto! Seu Pro está ativo 🎉</h1><p>Todas as turmas, planos ilimitados, rascunhos da semana, PDF e copiar entre turmas já estão liberados.</p><a class="btn btn-primary" href="#/inicio">Ir para o meu ano letivo</a>`); return; }
+      if (cloud.isPro()) { window.PS_METRICAS && PS_METRICAS.track('pro_confirmado'); box(`<h1>Pronto! Sua assinatura está ativa 🎉</h1><p>Você já pode editar, criar ${aulas()} e exportar em PDF, em todas as turmas.</p><a class="btn btn-primary" href="#/inicio">Ir para o meu ano letivo</a>`); return; }
       if (n >= 30) {
         const contato = P.contatoHTML();
-        box(`<h1>Ainda confirmando</h1><p>Ainda não recebemos a confirmação da plataforma de pagamento. Isso pode levar alguns minutos. Pode continuar usando o app: o Pro liga sozinho quando a confirmação chegar.</p><p class="muted" style="font-size:13.5px">Pagou com outro e-mail? Entre com ele, ou ${contato ? `fale com a gente: ${contato}` : 'fale com a gente'}.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" data-pro="recheck">Verificar de novo</button><a class="btn btn-ghost" href="#/inicio">Ir para o app</a></div>`);
+        box(`<h1>Ainda confirmando</h1><p>Ainda não recebemos a confirmação da plataforma de pagamento. Isso pode levar alguns minutos. Pode continuar usando o app: a assinatura liga sozinha quando a confirmação chegar.</p><p class="muted" style="font-size:13.5px">Pagou com outro e-mail? Entre com ele, ou ${contato ? `fale com a gente: ${contato}` : 'fale com a gente'}.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" data-pro="recheck">Verificar de novo</button><a class="btn btn-ghost" href="#/inicio">Ir para o app</a></div>`);
         return;
       }
       setTimeout(() => tick(n + 1), 4000);
@@ -154,26 +157,27 @@
   };
 
   /* ---------- pedaços de tela ---------- */
-  P.lockBadge = () => '<span class="badge b-pro" title="Recurso do Pro">🔒 Pro</span>';
+  P.lockBadge = () => '<span class="badge b-pro" title="Só leitura">🔒</span>';
+  /* contador discreto, aviso do fim e faixa do só leitura (nada com as vendas fechadas, na demonstração ou com assinatura) */
+  P.barraHTML = () => {
+    if (P.soLeitura()) return `<div class="teste-bar leitura" role="status"><span>🔒 ${P.textos.leitura}</span><button type="button" class="btn btn-primary btn-sm" data-pro="leitura">Assinar</button></div>`;
+    if (!P.emTeste()) return '';
+    const n = P.faltam();
+    if (n <= 2) return `<div class="teste-bar fim" role="status"><span>⏳ ${P.textos.quaseFim(n, P.fimTeste())}</span><button type="button" class="btn btn-primary btn-sm" data-pro="geral">Assinar</button></div>`;
+    return `<div class="teste-bar" role="status"><span class="muted">${P.textos.contador(n)}</span><button type="button" class="linkbtn" data-pro="geral">Assinar</button></div>`;
+  };
   P.sideHTML = () => {
-    if (P.isDemo()) return '';
-    if (P.isPro()) return '<div class="plan-line"><span class="badge b-pro">Pro</span></div>';
-    return `<div class="plan-line"><span class="muted">Plano Grátis</span> · <button type="button" class="linkbtn" data-pro="geral">Conhecer o Pro</button></div>`;
+    if (P.isDemo() || !P.vendasAbertas()) return '';
+    if (P.assinante()) return '<div class="plan-line"><span class="badge b-pro">Assinante</span></div>';
+    if (P.soLeitura()) return '<div class="plan-line"><span class="muted">Só leitura</span> · <button type="button" class="linkbtn" data-pro="leitura">Assinar</button></div>';
+    return `<div class="plan-line"><span class="muted">${P.textos.contador(P.faltam())}</span> · <button type="button" class="linkbtn" data-pro="geral">Assinar</button></div>`;
   };
-  P.contadorHTML = () => {
-    if (P.isPro()) return '';
-    const u = P.usados();
-    return `<span class="mini plan-count ${u >= LIMITE ? 'cheio' : ''}" title="Planos de aula criados em ${P.mesNome()} no plano Grátis">${Math.min(u, LIMITE)} de ${LIMITE} planos de aula em ${P.mesNome()}</span>`;
-  };
+  P.contadorHTML = () => '';
   P.cardHTML = () => {
-    if (P.isDemo()) return '';
-    const s = st();
-    if (P.isPro()) return `<div class="card card-pad mt"><h3>Seu plano: Pro</h3><p class="muted" style="font-size:14px;margin-bottom:0">Todas as turmas, planos de aula ilimitados, rascunhos da semana, PDF e copiar entre turmas.</p></div>`;
-    return `<div class="card card-pad mt"><div class="card-head"><div><h3>Seu plano: Grátis</h3><div class="muted" style="font-size:13px">Grade e calendário completos. Planejamento e planos de aula de 1 turma.</div></div><button class="btn btn-giz btn-sm" data-pro="geral">Conhecer o Pro</button></div>
-      <div class="row" style="align-items:center;gap:12px;flex-wrap:wrap">
-        <label style="font-weight:650;font-size:14px" for="turma-gratis">Turma liberada no Grátis</label>
-        <select class="select" id="turma-gratis" style="width:auto;padding:7px 10px" ${s.turmas.length < 2 ? 'disabled' : ''}>${s.turmas.map((t) => `<option value="${t.id}" ${t.id === P.turmaGratis() ? 'selected' : ''}>${esc(t.nome)}</option>`).join('')}</select>
-        ${P.contadorHTML()}</div></div>`;
+    if (P.isDemo() || !P.vendasAbertas()) return '';
+    if (P.assinante()) return '<div class="card card-pad mt"><h3>Sua assinatura está ativa</h3><p class="muted" style="font-size:14px;margin-bottom:0">Tudo liberado, em todas as turmas.</p></div>';
+    const txt = P.soLeitura() ? `${P.textos.leitura} Para editar, criar ${aulas()} e usar os rascunhos do ProfSimple, assine.` : `${P.textos.contador(P.faltam())}, com tudo liberado, até ${PS.d.fmtY(P.fimTeste())}. Depois, você continua vendo o que montou; para editar e criar ${aulas()}, é só assinar.`;
+    return `<div class="card card-pad mt"><div class="card-head"><div><h3>${P.soLeitura() ? 'Só leitura' : 'Teste de 7 dias'}</h3><div class="muted" style="font-size:13px">${txt}</div></div><button class="btn btn-giz btn-sm" data-pro="${P.soLeitura() ? 'leitura' : 'geral'}">Assinar</button></div></div>`;
   };
 
   /* ---------- eventos ---------- */
@@ -186,10 +190,4 @@
     else P.upsell(a);
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.querySelector('.pro-modal')) P.fechar(); });
-  document.addEventListener('change', (e) => {
-    if (e.target.id !== 'turma-gratis' || !PS.state) return;
-    const t = PS.turma(e.target.value); if (!t) return;
-    if (!confirm(`Liberar ${t.nome} no plano Grátis? O planejamento e os planos das outras turmas ficam guardados, mas trancados até você assinar o Pro.`)) { e.target.value = P.turmaGratis(); return; }
-    P.setTurmaGratis(t.id); PS.ui.planAtrib = null; PS.save(); PS.render(); PS.toast(`${t.nome} liberada no plano Grátis.`);
-  });
 })();

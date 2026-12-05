@@ -57,9 +57,9 @@
     if (hash === 'demo') { PS.setDemo(true); PS.buildFromProfile(PS.demoProfile()); PS.state.flags = {}; PS.save(); PS.generating(PS.state); history.replaceState(null, '', '#/gerando'); return; }
     if (hash === 'entrar') { PS.setDemo(false); PS.cloud.renderLogin(); return; }
     if (hash === 'assinatura') { PS.setDemo(false); PS.plano.renderRetorno(); return; }
-    if (hash === 'assinar') { // botão "Assinar o Pro" do site
+    if (hash === 'assinar') { // botão "Assinar" do site
       PS.setDemo(false); history.replaceState(null, '', PS.load() ? '#/inicio' : '#/comecar'); PS.route();
-      if (PS.plano.isPro()) PS.toast('Você já é Pro. Está tudo liberado.'); else PS.plano.upsell('geral');
+      if (PS.plano.assinante()) PS.toast('Sua assinatura está ativa. Está tudo liberado.'); else PS.plano.upsell('geral');
       return;
     }
     if (hash === 'onboarding' || hash === 'comecar') PS.setDemo(false);
@@ -99,10 +99,13 @@
         ${NAV.map(([id, nome, ic]) => `${id === 'perfil' ? '<div class="nav-sep"></div>' : ''}<a class="nav-a ${page === id || (!VIEWS[page] && id === 'inicio') ? 'on' : ''}" href="#/${id}">${PS.ICON[ic]}${id === 'aulas' ? aulasMenu() : nome}</a>`).join('')}
         <div class="side-foot"><strong>Prof. ${esc(p.nome || '')}</strong><span class="muted">Ano letivo ${PS.year(st)} · ${p.uf || ''}</span>${p.demo && !PS.isDemo() ? '<div style="margin-top:8px"><span class="demo-pill">Modo demonstração</span></div>' : ''}${PS.cloud.sideHTML()}${PS.plano.sideHTML()}</div>
       </aside>
-      <main class="main"><header class="mtop"><a class="logo" href="#/inicio"><span class="logo-owl" data-owl data-owl-view="logo" aria-hidden="true"></span><span>Prof<b>Simple</b></span></a>${PS.cloud.mobileHTML()}</header>${demoBar()}${view()}</main></div>
+      <main class="main"><header class="mtop"><a class="logo" href="#/inicio"><span class="logo-owl" data-owl data-owl-view="logo" aria-hidden="true"></span><span>Prof<b>Simple</b></span></a>${PS.cloud.mobileHTML()}</header>${demoBar()}${PS.plano.barraHTML()}${view()}</main></div>
       ${tabbar(page)}
       ${PS.ui.drawer ? drawer() : ''}${PS.ui.modal ? modal() : ''}${PS.ui.sheet ? moreSheet() : ''}`;
+    soLeituraNaTela();
+    if (PS.material) PS.material.hidratar(); // parte 3: o cartão "Material da aula" no plano aberto
   };
+
 
   /* ---------- celular: barra inferior + "Mais" ---------- */
   const MAIS = [['diario', 'Chamada e diário', 'clip'], ['grade', 'Grade horária', 'grid'], ['bncc', 'BNCC', 'search'], ['perfil', 'Perfil e conta', 'user']];
@@ -149,6 +152,8 @@
   const lessonTitle = (L) => {
     const a = PS.lessonData(L);
     if (a && a.tema) return a.tema;
+    const r = !a && PS.rascunhoAuto(L); // aula criada pelo ProfSimple: o tema do rascunho (só das aulas que aparecem)
+    if (r && r.tema) return PS.ehOutro(PS.atrib(L.atribId)) ? r.tema : `${r.habs[0]} · ${r.tema}`;
     if (PS.ehOutro(PS.atrib(L.atribId))) { const item = PS.itemDaAula(L); return item ? item.texto : 'Sem conteúdo planejado'; } // B1
     const c = lessonCodes(L)[0]; const it = c && PS.B.byCode[c];
     return it ? `${it.c} · ${PS.temaDe(it, PS.atrib(L.atribId)?.comp)}` : TA(L.atribId).semPlanejado;
@@ -190,7 +195,8 @@
     const st = PS.state, p = st.profile, C = PS.compute(), T = TG(), ei = soEI();
     const fd = focusDate(), today = D.today();
     const total = C.lessons.length;
-    const ready = C.lessons.filter((L) => ['ready', 'done'].includes(PS.lessonStatus(L))).length;
+    const revisada = (L) => ['ready', 'done'].includes(PS.lessonStatus(L)); // pronta ou dada: o que o professor marcou
+    const ready = C.lessons.filter(revisada).length;
     const done = C.lessons.filter((L) => PS.lessonStatus(L) === 'done').length;
     const temPlano = PS.temAlgumPlano(); // a frase do planejamento some depois do 1º plano (rascunho ou escrito)
     let planned = 0, worked = 0;
@@ -205,7 +211,7 @@
     const all = {
       grade: ['Confira sua grade horária', 'Ajuste os horários com um clique', '#/grade', !!st.flags.gradeVista],
       plan: [`Revise o planejamento do 1º ${PS.DIVISOES[p.divisao].nome}`, ei ? 'Os objetivos já estão distribuídos' : 'As habilidades já estão distribuídas', '#/planejamento', !!st.flags.planVisto],
-      semana: [`Planeje a primeira semana de ${T.aulas}`, `${firstWeek.filter((L) => PS.lessonStatus(L) !== 'none').length} de ${firstWeek.length} ${T.aulas} com plano`, '#/aulas', firstWeek.length > 0 && firstWeek.every((L) => PS.lessonStatus(L) !== 'none')],
+      semana: [`Revise a primeira semana de ${T.aulas}`, PS.textosAula(ei ? 'EI' : 'EF').revisar(firstWeek.filter(revisada).length, firstWeek.length), '#/aulas', firstWeek.length > 0 && firstWeek.every(revisada)],
       cal: ['Adicione feriados e eventos da sua rede', 'Conselhos de classe, reuniões, feriados locais', '#/calendario', !!st.flags.calVisto],
       bncc: [ei ? 'Conheça os objetivos dos seus grupos' : 'Conheça as habilidades dos seus anos', 'Busque por código, tema ou palavra', '#/bncc', !!st.flags.bnccVisto],
       docs: ['Exporte o planejamento anual para a coordenação', 'PDF pronto para entregar', '#/planejamento', !!st.flags.exportou],
@@ -282,9 +288,8 @@
     const foco = PS.ui.planFoco && PS.ui.planFoco.atribId === a.id ? PS.ui.planFoco : null; // veio do "Ver no Planejamento"
     const nAulas = (n) => (n ? `${n} ${n === 1 ? T.aula : T.aulas}` : `sem ${T.aula}`);
     return `<div class="page-head"><div><h1>Planejamento anual ${PS.year(st)}</h1><p>${sub}</p></div>
-      <div class="page-actions">${livre && !outro ? '<button class="btn btn-ghost" data-act="redistribute">Redistribuir</button>' : ''}${pro ? '<button class="btn btn-light" data-act="print-all">Exportar todas as turmas</button><button class="btn btn-primary" data-act="print-plan">Exportar PDF</button>' : '<button class="btn btn-light" data-pro="pdf">🔒 Exportar PDF</button>'}</div></div>
+      <div class="page-actions">${livre && !outro ? '<button class="btn btn-ghost" data-act="redistribute">Redistribuir</button>' : ''}<button class="btn btn-light" data-act="print-all">Exportar todas as turmas</button><button class="btn btn-primary" data-act="print-plan">Exportar PDF</button></div></div>
       <div class="tabs">${st.atribs.map((x) => `<button class="tab ${x.id === a.id ? 'on' : ''}" data-act="plan-tab" data-id="${x.id}"><span class="swatch" style="background:${PS.color(x).bar}"></span>${esc(PS.atribLabel(x))}${PS.plano.atribLiberada(x.id) ? '' : ' 🔒'}</button>`).join('')}</div>
-      ${livre ? '' : `<div class="card card-pad lock-card"><div class="lock-ic">🔒</div><div><h3>O planejamento de ${esc(t.nome)} é do Pro</h3><p class="muted">No plano Grátis, você planeja 1 turma, com todos os componentes dela: <b>${esc(PS.turma(PS.plano.turmaGratis())?.nome || '')}</b>. Dá para trocar qual é no Perfil.</p><div class="lock-teaser">${C.periods.map((pr) => `<span class="mini">${pr.nome}: ${PS.sequencia(a.id, pr.i).length} ${outro ? 'conteúdos' : T.habs} · ${lessons.filter((L) => L.p === pr.i).length} ${T.aulas}</span>`).join('')}</div><button class="btn btn-giz" data-pro="turma">Conhecer o Pro</button></div></div>`}
       ${livre && outro ? planOutroHTML(a, t, C, lessons, pro, siblings, foco) : ''}
       ${livre && !outro ? `
       ${et === 'EM' ? '<div class="tip" style="margin-bottom:16px"><div><h4>Dica</h4><p>Cada habilidade do Médio é ampla: use várias aulas para ela, com temas que você detalha a partir do currículo e do livro.</p></div></div>' : ''}
@@ -300,7 +305,7 @@
         const nA = lessons.filter((L) => L.p === pr.i).length;
         const porHab = PS.aulasPorHab(a.id, pr.i); // a mesma conta do "aula X de Y" do plano de aula
         return `<div class="period ${foco && foco.p === pr.i ? 'foco' : ''}" id="periodo-${pr.i}"><div class="period-h"><h3>${pr.nome}</h3><div class="pm">${D.fmt(pr.inicio)} a ${D.fmt(pr.fim)} · ${pr.dias.length} dias letivos</div>
-          <div class="pexp">${pro ? `<button type="button" class="linkbtn" data-act="print-plan-periodo" data-p="${pr.i}">Planejamento (PDF)</button><button type="button" class="linkbtn" data-act="print-aulas-periodo" data-p="${pr.i}">${T.Aulas === 'Propostas' ? 'Propostas' : 'Planos de aula'} (PDF)</button>` : `<button type="button" class="linkbtn" data-pro="pdf">🔒 Planejamento (PDF)</button><button type="button" class="linkbtn" data-pro="pdf">🔒 ${T.Aulas === 'Propostas' ? 'Propostas' : 'Planos de aula'} (PDF)</button>`}</div>
+          <div class="pexp"><button type="button" class="linkbtn" data-act="print-plan-periodo" data-p="${pr.i}">Planejamento (PDF)</button><button type="button" class="linkbtn" data-act="print-aulas-periodo" data-p="${pr.i}">${T.Aulas === 'Propostas' ? 'Propostas' : 'Planos de aula'} (PDF)</button></div>
           <div class="pr"><span class="mini">${nA} ${T.aulas}</span><span class="mini">${codes.length} ${T.habs}</span>${codes.length ? `<span class="mini">≈ ${(nA / codes.length).toFixed(1).replace('.', ',')} ${et === 'EI' ? 'propostas/objetivo' : 'aulas/hab.'}</span>` : ''}</div></div>
           ${codes.map((c, j) => { const it = PS.B.byCode[c]; if (!it) return ''; return `<div class="hab ${worked.has(c) ? 'worked' : ''} ${foco && foco.p === pr.i && foco.code === c ? 'foco' : ''}" data-code="${c}"><div class="hab-top"><span class="hab-id"><span class="code hab-code">${it.c}${worked.has(c) ? ' ✓' : ''}</span>${et === 'EI' ? '' : `<span class="hab-n ${porHab[c] ? '' : 'zero'}">${nAulas(porHab[c] || 0)}</span>`}</span><span class="hab-act">
             <button class="icon-btn" title="Mover para o período anterior" data-act="hab-move" data-code="${c}" data-p="${pr.i}" data-dir="-1" ${pr.i === 0 ? 'disabled' : ''}>${PS.ICON.left}</button>
@@ -327,7 +332,7 @@
       <div class="periods">${C.periods.map((pr) => {
         const itens = pl.itens[pr.i] || [], nA = lessons.filter((L) => L.p === pr.i).length, porItem = PS.aulasPorItem(a.id, pr.i), ultimo = pr.i === C.periods.length - 1;
         return `<div class="period ${foco && foco.p === pr.i ? 'foco' : ''}" id="periodo-${pr.i}"><div class="period-h"><h3>${pr.nome}</h3><div class="pm">${D.fmt(pr.inicio)} a ${D.fmt(pr.fim)} · ${pr.dias.length} dias letivos</div>
-          <div class="pexp">${pro ? `<button type="button" class="linkbtn" data-act="print-plan-periodo" data-p="${pr.i}">Planejamento (PDF)</button><button type="button" class="linkbtn" data-act="print-aulas-periodo" data-p="${pr.i}">Planos de aula (PDF)</button>` : '<button type="button" class="linkbtn" data-pro="pdf">🔒 Planejamento (PDF)</button><button type="button" class="linkbtn" data-pro="pdf">🔒 Planos de aula (PDF)</button>'}</div>
+          <div class="pexp"><button type="button" class="linkbtn" data-act="print-plan-periodo" data-p="${pr.i}">Planejamento (PDF)</button><button type="button" class="linkbtn" data-act="print-aulas-periodo" data-p="${pr.i}">Planos de aula (PDF)</button></div>
           <div class="pr"><span class="mini">${nA} aulas</span><span class="mini">${itens.length} ${itens.length === 1 ? 'conteúdo' : 'conteúdos'}</span>${itens.length ? `<span class="mini">≈ ${(nA / itens.length).toFixed(1).replace('.', ',')} aulas/conteúdo</span>` : ''}</div></div>
           ${itens.length ? '' : `<p class="muted item-vazio">${X.vazio}</p>`}
           ${itens.map((it, j) => `<div class="hab item ${feitos.has(it.id) ? 'worked' : ''} ${foco && foco.p === pr.i && foco.item === it.id ? 'foco' : ''}" data-item="${it.id}"><div class="hab-top"><span class="hab-id"><span class="item-n">${j + 1}.</span><span class="hab-n ${porItem[it.id] ? '' : 'zero'}">${nAulas(porItem[it.id] || 0)}</span>${it.codigo ? `<span class="item-cod" title="Código da rede">${esc(it.codigo)}</span>` : ''}${feitos.has(it.id) ? '<span class="hab-code">✓</span>' : ''}</span></div>
@@ -371,24 +376,20 @@
     if (!PS.ui.week) PS.ui.week = D.weekStart(focusDate());
     const ws = PS.ui.week, days = [...p.dias].sort().map((d) => D.add(ws, d - 1));
     const weekLessons = days.flatMap((d) => C.byDate[d] || []);
-    const withPlan = weekLessons.filter((L) => PS.lessonStatus(L) !== 'none').length;
+    const prontas = weekLessons.filter((L) => ['ready', 'done'].includes(PS.lessonStatus(L))).length;
     const pIdx = C.info[days.find((d) => C.info[d]?.kind === 'letivo')]?.p;
     const today = D.today();
     // período da semana vista (semana sem aula: o período que contém a semana)
     const pSem = pIdx ?? C.periods.find((pr) => ws <= pr.to && D.add(ws, 6) >= pr.from)?.i;
     const XA = PS.textosAula(soEI() ? 'EI' : 'EF');
-    const semPlanoP = pSem === undefined ? 0 : PS.aulasSemPlano(PS.aulasDoPeriodo(pSem)).length;
-    const btnPeriodo = pSem === undefined ? '' : PS.plano.isPro()
-      ? `<button class="btn btn-light" data-act="draft-period" data-p="${pSem}" ${semPlanoP ? '' : 'disabled'}>${XA.rascunhosPeriodo(periodLabel(pSem))}</button>`
-      : `<button class="btn btn-light" data-pro="periodo">🔒 ${XA.rascunhosPeriodo(periodLabel(pSem))}</button>`;
-    return `<div class="page-head"><div><h1>${aulasMenu()}</h1><p>${soEI() ? 'Cada proposta já vem com um objetivo sugerido pelo seu planejamento. Clique para montar a proposta.' : 'Cada aula já vem com a habilidade sugerida pelo seu planejamento. Clique para montar o plano.'}</p></div>
-      <div class="page-actions">${PS.plano.isPro() ? `<button class="btn btn-light" data-act="print-week" ${weekLessons.length ? '' : 'disabled'}>${PS.ICON.print}Exportar a semana (PDF)</button><button class="btn btn-primary" data-act="draft-week" ${weekLessons.length === withPlan ? 'disabled' : ''}>Gerar rascunhos da semana</button>${btnPeriodo}` : `${PS.plano.contadorHTML()}<button class="btn btn-light" data-pro="pdf">🔒 Exportar a semana (PDF)</button><button class="btn btn-primary" data-pro="semana">🔒 Gerar rascunhos da semana</button>${btnPeriodo}`}</div></div>
+    return `<div class="page-head"><div><h1>${aulasMenu()}</h1><p>${soEI() ? 'As propostas já vêm com um rascunho do ProfSimple, feito a partir do seu planejamento. Abra para revisar.' : 'As aulas já vêm com um rascunho do ProfSimple, feito a partir do seu planejamento. Abra para revisar.'}</p></div>
+      <div class="page-actions"><button class="btn btn-light" data-act="print-week" ${weekLessons.length ? '' : 'disabled'}>${PS.ICON.print}Exportar a semana (PDF)</button></div></div>
       <div class="card card-pad" style="margin-bottom:14px"><div class="week-nav">
         <button class="btn btn-ghost btn-sm" data-act="week" data-val="-1">${PS.ICON.left} Anterior</button>
         <button class="btn btn-ghost btn-sm" data-act="week" data-val="0">Hoje</button>
         <button class="btn btn-ghost btn-sm" data-act="week" data-val="1">Próxima ${PS.ICON.right}</button>
         <div class="week-title">Semana de ${D.fmt(days[0])} a ${D.fmt(days[days.length - 1])}${pIdx !== undefined ? ` · ${periodLabel(pIdx)}` : ''}</div>
-        <span class="muted" style="font-size:13.5px;font-weight:600;margin-left:auto">${withPlan} de ${weekLessons.length} ${TG().aulas} com plano</span></div></div>
+        <span class="muted" style="font-size:13.5px;font-weight:600;margin-left:auto">${XA.revisar(prontas, weekLessons.length)}</span></div></div>
       <div class="week" style="--days:${days.length}">${days.map((d) => {
         const inf = C.info[d], ls = C.byDate[d] || [];
         let body;
@@ -396,7 +397,7 @@
         else if (inf.kind !== 'letivo') body = `<div class="day-off">${esc(inf.label || 'Sem aula')}</div>`;
         else if (!ls.length) body = `<div class="day-off">Sem ${TG().aulas} suas neste dia</div>`;
         else body = ls.filter((L) => !PS.ehContinuacao(L)).map((L) => { const a = PS.atrib(L.atribId), c = PS.color(a), bl = PS.blocoDaAula(L); return `<div class="lcard" style="--c:${c.bar}" data-act="open-lesson" data-id="${L.id}">
-          <div class="lc1"><span>${PS.horaDaAula(L)}</span>${bl && bl.junto ? `<span class="lc-dupla">${bl.n === 2 ? 'Aula dupla' : `${bl.n} aulas seguidas`}</span>` : ''}</div><div class="lc2">${esc(PS.atribLabel(a))}</div><div class="lc3">${esc(lessonTitle(L))}</div><div class="lc4">${PS.plano.atribLiberada(L.atribId) ? statusBadge(PS.lessonStatus(L), TA(L.atribId)) : PS.plano.lockBadge()}</div></div>`; }).join('');
+          <div class="lc1"><span>${PS.horaDaAula(L)}</span>${bl && bl.junto ? `<span class="lc-dupla">${bl.n === 2 ? 'Aula dupla' : `${bl.n} aulas seguidas`}</span>` : ''}</div><div class="lc2">${esc(PS.atribLabel(a))}</div><div class="lc3">${esc(lessonTitle(L))}</div><div class="lc4">${statusBadge(PS.lessonStatus(L), TA(L.atribId))}</div></div>`; }).join('');
         const evs = inf?.eventos?.filter((e) => !e.semAula) || [];
         return `<div class="day ${d === today ? 'today' : ''}"><div class="day-h"><b>${PS.DOW_LONG[D.dow(d)]}</b><span>${D.fmt(d)}</span></div>${evs.map((e) => `<div class="mini" style="align-self:flex-start">📌 ${esc(e.nome)}</div>`).join('')}${body}</div>`;
       }).join('')}</div>${orfaosHTML()}`;
@@ -414,20 +415,18 @@
     const C = PS.compute(), L0 = C.byId[PS.ui.drawer];
     if (!L0) return '';
     const L = PS.aulaPrincipal(L0); // aula dupla junta: o plano é o da 1ª aula
-    const st = PS.state, a = PS.atrib(L.atribId), t = PS.turma(a.turmaId), data = PS.lessonData(L) || {};
+    const st = PS.state, a = PS.atrib(L.atribId), t = PS.turma(a.turmaId), data = PS.planoDaAula(L) || {}; // sem plano salvo: o rascunho do ProfSimple
     const sugg = PS.suggest(L), codes = data.habs && data.habs.length ? data.habs : sugg;
     const pl = PS.planFor(a.id), periodCodes = pl.periodos[L.p] || [];
     const list = [...new Set([...codes, ...periodCodes])];
     const status = PS.lessonStatus(L);
     const siblings = st.atribs.filter((x) => x.id !== a.id && PS.chaveComp(x) === PS.chaveComp(a) && PS.turma(x.turmaId).anoKey === t.anoKey);
-    const bloqueio = PS.plano.motivoBloqueio(L);
     const XO = PS.ehOutro(a) ? PS.textosAula(t.etapa).outro : null; // B1: habilidades só como relacionadas
     if (XO) { const item = PS.itemDaAula(L); list.splice(0, list.length, ...new Set([...codes, ...((item && item.relacionadas) || [])])); }
-    if (bloqueio) return lockedDrawer(L, a, data, sugg, bloqueio);
-    const nova = !PS.lessonData(L) && !PS.plano.isPro();
-    const T = TA(a), ei = t.etapa === 'EI', fase = PS.faseDaAula(L), ed = fase.editavel;
+    const ro = PS.plano.soLeitura(); // teste acabou, sem assinatura: o plano aparece, sem editar
+    const T = TA(a), ei = t.etapa === 'EI', fase = PS.faseDaAula(L), ed = fase.editavel && !ro;
     // aula dada: o plano fica só para leitura (para mudar, "Desfazer"); "Depois da aula" continua aberto
-    const f = (k, label, rows = 3, ph = '') => (ed || k === 'obs'
+    const f = (k, label, rows = 3, ph = '') => (ed || (k === 'obs' && !ro)
       ? `<div class="field"><label>${label}</label><textarea class="textarea" rows="${rows}" data-field="${k}" placeholder="${ph}">${esc(data[k] || '')}</textarea></div>`
       : data[k] ? `<div class="field"><label>${label}</label><p class="ro" data-ro="${k}">${esc(data[k])}</p></div>` : '');
     return `<div class="overlay" data-act="close-drawer"></div><aside class="drawer" role="dialog" aria-label="${T.Plano}">
@@ -435,8 +434,10 @@
         <div style="display:flex;gap:8px;align-items:center"><span class="swatch" style="background:${PS.color(a).bar}"></span><span class="muted" style="font-weight:650;font-size:13px">${D.fmtDay(L.date)} · ${PS.horaDaAula(L)}</span></div>
         <h2>${esc(PS.atribLabel(a))}</h2><span class="fase-badge">${statusBadge(status, T)}</span></div>
       <div class="drawer-b">
-        ${nova ? `<div class="muted plan-next">Plano Grátis: esta ${T.aula} será o plano ${PS.plano.usados() + 1} de ${PS.plano.LIMITE} de ${PS.plano.mesNome()}. Só conta quando você escrever ou gerar o rascunho.</div>` : ''}
+        ${fase.auto ? `<div class="auto-selo" role="note"><b>${PS.textosAula(t.etapa).autoSelo}</b>${ro ? '' : `<span>${PS.textosAula(t.etapa).autoAjuda}</span>`}</div>` : ''}
+        ${ro && !PS.lessonData(L) ? `<div class="callout info leitura-sem-plano" role="note"><span>🔒</span><span>${PS.plano.textos.semPlanoLeitura()}</span></div>` : ''}
         ${origemHTML(L)}
+        ${PS.material ? PS.material.cardHTML(L) : ''}
         ${duplaHTML(L, ed)}
         ${fase.status === 'done' ? `<p class="muted fase-dica">${PS.textosAula(t.etapa).leituraDada}</p>` : ''}
         ${ed ? `<div class="field"><label>${T.tema}</label><input class="input" data-field="tema" value="${esc(data.tema || '')}" placeholder="${ei ? 'Ex.: Brincadeiras com água e potes' : 'Ex.: Frações equivalentes'}"></div>
@@ -451,9 +452,9 @@
         ${f('avaliacao', T.avaliacao, 2)}
         ${T.tarefa ? f('tarefa', T.tarefa, 2) : ''}
         ${f('obs', T.depois, 2, T.depoisPh)}
-        ${siblings.length ? `<div class="field"><label>Reaproveitar este plano</label><div style="display:flex;gap:6px;flex-wrap:wrap">${siblings.map((s) => PS.plano.isPro() ? `<button class="btn btn-ghost btn-sm" data-act="copy-lesson" data-to="${s.id}">Copiar para ${esc(PS.turma(s.turmaId).nome)}</button>` : `<button class="btn btn-ghost btn-sm" data-pro="copiar">🔒 Copiar para ${esc(PS.turma(s.turmaId).nome)}</button>`).join('')}</div></div>` : ''}
+        ${siblings.length && !ro ? `<div class="field"><label>Reaproveitar este plano</label><div style="display:flex;gap:6px;flex-wrap:wrap">${siblings.map((s) => PS.plano.isPro() ? `<button class="btn btn-ghost btn-sm" data-act="copy-lesson" data-to="${s.id}">Copiar para ${esc(PS.turma(s.turmaId).nome)}</button>` : `<button class="btn btn-ghost btn-sm" data-pro="copiar">🔒 Copiar para ${esc(PS.turma(s.turmaId).nome)}</button>`).join('')}</div></div>` : ''}
       </div>
-      ${faseHTML(L)}</aside>`;
+      ${ro ? `<div class="drawer-f fase-leitura"><span class="fase-espera">🔒 ${PS.plano.textos.leituraDrawer()}</span><button type="button" class="btn btn-primary fase-main" data-pro="leitura">Assinar</button></div>` : faseHTML(L)}</aside>`;
   }
   /* aula dupla (B3, 07, seção 3.4): separar, juntar e o aviso de tempos, embaixo do destaque. Na aula dada, só leitura. */
   function duplaHTML(L, ed) {
@@ -477,41 +478,25 @@
     const X = PS.textosAula(etapaDe(L.atribId)), f = PS.faseDaAula(L);
     const btn = (acao, cls, extra = '') => `<button type="button" class="btn ${cls}" data-act="fase" data-val="${acao}" ${extra}>${X.acao[acao]}</button>`;
     // cada texto de apoio fica embaixo do botão que ele explica
-    const notaSec = f.secundario === 'completar' ? X.ajudaCompletar : '', notaMain = f.status === 'none' && f.principal === 'gerar' ? X.ouEscreva : '';
+    const notaSec = f.secundario === 'completar' ? X.ajudaCompletar : '', notaMain = '';
     const sec = f.secundario === 'desfazer' ? `<button type="button" class="linkbtn fase-sec" data-act="fase" data-val="desfazer">${X.acao.desfazer}</button>`
       : f.secundario ? btn(f.secundario, 'btn-ghost btn-sm fase-sec', notaSec ? 'aria-describedby="fase-nota-sec"' : '') : '';
     let main = '';
-    if (f.principal) main = btn(f.principal, `${f.principal === 'gerar' ? 'btn-giz' : 'btn-primary'} fase-main`, notaMain ? 'aria-describedby="fase-nota-main"' : '');
+    if (f.principal) main = btn(f.principal, 'btn-primary fase-main', notaMain ? 'aria-describedby="fase-nota-main"' : '');
     else if (f.status === 'done') main = `<span class="fase-feita">✓ ${X.dadaEm(f.date)}</span>`;
     else if (f.status === 'ready') main = `<span class="fase-espera">${X.prontaAntes(f.date)}</span>`;
+    else if (f.status === 'none') main = `<span class="fase-espera">${X.semBase(PS.ehOutro(PS.atrib(L.atribId)))}</span>`;
     const esq = sec ? `<div class="fase-col">${sec}${notaSec ? `<div class="fase-nota" id="fase-nota-sec">${notaSec}</div>` : ''}</div>` : '<span></span>';
     const dir = main ? `<div class="fase-col dir">${main}${notaMain ? `<div class="fase-nota" id="fase-nota-main">${notaMain}</div>` : ''}</div>` : '';
-    return `<div class="drawer-f fase-${f.status}" data-fase="${f.status}" data-principal="${f.principal || ''}">${esq}${dir}</div>`;
+    return `<div class="drawer-f fase-${f.status}" data-fase="${f.status}" data-auto="${f.auto ? 1 : 0}" data-principal="${f.principal || ''}">${esq}${dir}</div>`;
   }
   /* escreveu na aula sem plano: o plano nasce como rascunho; troca só o rodapé e o selo, sem tirar o foco do campo */
   function atualizarFase(L) {
     const dr = document.querySelector('.drawer'); if (!dr) return;
-    const T = TA(L.atribId), s = PS.faseDaAula(L).status;
-    const ft = dr.querySelector('.drawer-f'); if (ft && ft.dataset.fase !== s) ft.outerHTML = faseHTML(L);
+    const T = TA(L.atribId), f = PS.faseDaAula(L), s = f.status;
+    const ft = dr.querySelector('.drawer-f'); if (ft && (ft.dataset.fase !== s || ft.dataset.auto !== (f.auto ? '1' : '0'))) ft.outerHTML = faseHTML(L); // rascunho do ProfSimple → do professor: aparece o "Completar"
     const bd = dr.querySelector('.fase-badge'); if (bd) bd.innerHTML = statusBadge(s, T);
-  }
-  /* drawer trancado (turma fora do Grátis ou limite do mês): mostra a sugestão e o que já existe, sem editar */
-  function lockedDrawer(L, a, data, sugg, motivo) {
-    const TT = TA(a), ei = etapaDe(a) === 'EI';
-    const T = { tema: 'Tema', objetivos: 'Objetivos', metodologia: ei ? TT.metodologia : 'Sequência didática', recursos: TT.recursos, avaliacao: TT.avaliacao, tarefa: 'Tarefa de casa', obs: ei ? 'Depois da proposta' : 'Depois da aula' };
-    const has = Object.keys(T).filter((k) => data[k]);
-    const msg = motivo === 'turma'
-      ? `${ei ? 'A proposta de experiência' : 'O plano de aula'} desta turma é do Pro. No Grátis, você planeja 1 turma: <b>${esc(PS.turma(PS.plano.turmaGratis())?.nome || '')}</b> (dá para trocar no Perfil).`
-      : `Você já criou os ${PS.plano.LIMITE} planos de aula de ${PS.plano.mesNome()} no plano Grátis. A contagem recomeça em ${PS.plano.proximoMes()}. Os planos que você já fez continuam abertos para editar.`;
-    return `<div class="overlay" data-act="close-drawer"></div><aside class="drawer" role="dialog" aria-label="${TT.Plano}">
-      <div class="drawer-h" style="position:relative"><button class="icon-btn close-x" data-act="close-drawer" aria-label="Fechar">${PS.ICON.x}</button>
-        <div style="display:flex;gap:8px;align-items:center"><span class="swatch" style="background:${PS.color(a).bar}"></span><span class="muted" style="font-weight:650;font-size:13px">${D.fmtDay(L.date)} · ${PS.horaDaAula(L)}</span></div>
-        <h2>${esc(PS.atribLabel(a))}</h2>${PS.plano.lockBadge()}</div>
-      <div class="drawer-b">
-        ${origemHTML(L, false)}
-        <div class="card card-pad lock-card"><div class="lock-ic">🔒</div><div><p style="margin-top:0">${msg}</p><button class="btn btn-giz" data-pro="${motivo}">Conhecer o Pro</button></div></div>
-        ${has.length ? `<div class="field"><label>O que já está neste plano</label>${has.map((k) => `<p class="ro"><b>${T[k]}:</b> ${esc(data[k])}</p>`).join('')}</div>` : ''}
-      </div></aside>`;
+    if (PS.lessonData(L)) dr.querySelector('.auto-selo')?.remove(); // o rascunho virou do professor
   }
   /* aviso depois de mudar a grade: quantos planos foram junto com a turma e quantos ficaram guardados */
   const avisoPlanos = (r, base) => {
@@ -524,13 +509,12 @@
     const why = PS.plano.motivoBloqueio(L);
     if (why) { PS.plano.upsell(why); return null; }
     if (!PS.lessonData(L)) {
-      PS.setLessonData(L, { status: 'draft', habs: PS.suggest(L), tema: '', objetivos: '', metodologia: '', recursos: '', avaliacao: '', tarefa: '', obs: '' });
+      PS.materializar(L); // o rascunho do ProfSimple vira o plano do professor, com todos os campos
       PS.plano.registrarCriacao(PS.idDoPlano(L)); // conta 1 no mês em que o plano foi criado (aula dupla junta: 1 por bloco)
     }
     return PS.lessonData(L);
   };
   const aulaAberta = () => { const L = PS.compute().byId[PS.ui.drawer]; return L && PS.aulaPrincipal(L); };
-  const contaCriacao = (L) => PS.plano.registrarCriacao(PS.idDoPlano(L)); // rascunhos em lote contam no mês, como um por um
 
   /* ---------- Chamada e diário (Pedagógico 06, seções 3.3 e 3.4): nenhum dado de aluno ---------- */
   const DIARIO_NOME = 'Chamada e diário';
@@ -539,7 +523,7 @@
     if (!st.atribs.length) return `<div class="page-head"><div><h1>${DIARIO_NOME}</h1><p>Você ainda não tem turmas com aulas. Ajuste no Perfil.</p></div></div>`;
     if (!PS.atrib(PS.ui.diarioAtrib)) PS.ui.diarioAtrib = st.atribs[0].id;
     const a = PS.atrib(PS.ui.diarioAtrib), et = etapaDe(a), T = TA(a), X = PS.textosAula(et), XF = X.folha, XD = X.diario;
-    const pf = PS.prefsFolha(a.id), okCh = PS.plano.liberado('chamada'), okDi = PS.plano.liberado('diario');
+    const pf = PS.prefsFolha(a.id), okCh = true, okDi = true; // PDFs liberados também no só leitura (só com o que foi salvo)
     const dias = PS.diarioPorDia(a.id), r = PS.resumoDiario(a.id);
     const sr = r.semRegistro, srTxt = sr.slice(0, 12).map(D.fmt).join(', ') + (sr.length > 12 ? ` e mais ${sr.length - 12}` : '');
     return `<div class="page-head"><div><h1>${DIARIO_NOME}</h1><p>A folha de chamada com as datas das suas ${TG().aulas} e o registro do que já foi dado, para imprimir ou salvar em PDF. Nenhum dado de aluno fica no app: os nomes você escreve à mão na folha.</p></div></div>
@@ -719,12 +703,6 @@
         <div class="no-alunos" role="note" style="margin-top:8px">${X.semNomes}</div>
         <div class="modal-acts"><button type="button" class="btn btn-ghost" data-act="close-modal">${X.cancelar}</button><button type="button" class="btn btn-primary" data-act="tema-dada-ok">${X.salvarDada}</button></div></div></div>`;
     }
-    if (m.type === 'confirma-periodo') { // Pedagógico 06, 2.4
-      const X = PS.textosAula(soEI() ? 'EI' : 'EF'), pr = PS.compute().periods[m.p];
-      return `<div class="overlay" data-act="close-modal"></div><div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="periodo-t"><div class="modal-h"><h3 id="periodo-t">${X.rascunhosPeriodo(pr.nome)}</h3><button class="icon-btn" data-act="close-modal" aria-label="Fechar">${PS.ICON.x}</button></div>
-        <div class="modal-b"><p style="margin-top:0">${X.confirmaPeriodo(m.n, pr.nome)}</p>
-        <div class="modal-acts"><button type="button" class="btn btn-ghost" data-act="close-modal">${X.cancelar}</button><button type="button" class="btn btn-primary" data-act="periodo-ok">${X.botaoPeriodo(m.n)}</button></div></div></div>`;
-    }
     if (m.type === 'pick') {
       const a = PS.atrib(PS.ui.planAtrib), t = PS.turma(a.turmaId), pl = PS.planFor(a.id), T = TA(a);
       const used = new Set(pl.periodos.flat());
@@ -793,6 +771,7 @@
   }
 
   /* ---------- impressão ---------- */
+  PS.imprimir = (html) => printHTML(html); // material da aula (material.js)
   function printHTML(html) {
     let pr = document.getElementById('print-root');
     if (!pr) { pr = document.createElement('div'); pr.id = 'print-root'; document.body.appendChild(pr); }
@@ -838,11 +817,11 @@
   const ctPDF = (lista) => (lista && lista.length ? `<div class="pct">${CT_PDF}: ${lista.map(esc).join(' · ')}</div>` : '');
   /* um plano de aula no PDF (o mesmo visual na semana e no período) */
   function blocoAula(L, titulo) {
-    const a = PS.atrib(L.atribId), T = TA(a), ei = etapaDe(a) === 'EI', data = PS.lessonData(L) || {};
+    const a = PS.atrib(L.atribId), T = TA(a), ei = etapaDe(a) === 'EI', data = PS.planoDaAula(L) || {}; // sem plano salvo: o rascunho do ProfSimple
     const codes = data.habs && data.habs.length ? data.habs : PS.suggest(L), ct = PS.conteudosDosCodigos(codes, a.comp);
     const campos = [['tema', T.tema], ['objetivos', T.objetivos], ['metodologia', ei ? T.metodologia : 'Sequência didática'], ['recursos', T.recursos], ['avaliacao', T.avaliacao], ...(T.tarefa ? [['tarefa', T.tarefa]] : []), ['obs', T.depois]].filter(([k]) => data[k]);
     const XO = PS.ehOutro(a) ? PS.textosAula(etapaDe(a)).outro : null, item = XO && PS.itemDaAula(L); // B1
-    return `<div class="plesson"><h3>${titulo} <span class="pst">${T.status[PS.lessonStatus(L)]}</span></h3><table><tbody>
+    return `<div class="plesson"><h3>${titulo} <span class="pst">${data.auto ? `${T.status.draft} do ProfSimple` : T.status[PS.lessonStatus(L)]}</span></h3><table><tbody>
       ${item ? `<tr><th>Conteúdo</th><td>${esc(item.texto)}${item.codigo ? ` (código da rede: ${esc(item.codigo)})` : ''}<br><small>${XO.etiqueta(item)}</small></td></tr>` : ''}
       <tr><th>${XO ? 'Habilidades da BNCC relacionadas' : T.codesLabel}</th><td>${codes.map((c) => `<b>${c}</b> ${esc(PS.B.byCode[c]?.t || '')}${XO ? ` (${XO.relacionada})` : ''}`).join('<br>') || '—'}</td></tr>
       ${ct.length ? `<tr><th>${CT_PDF}</th><td>${ct.map(esc).join(' · ')}</td></tr>` : ''}
@@ -854,14 +833,14 @@
     const st = PS.state, p = st.profile, C = PS.compute(), ws = PS.ui.week;
     const days = [...p.dias].sort().map((d) => D.add(ws, d - 1));
     const all = days.flatMap((d) => C.byDate[d] || []);
-    const comPlano = all.filter((L) => PS.lessonStatus(L) !== 'none').length;
+    const comPlano = all.filter((L) => ['ready', 'done'].includes(PS.lessonStatus(L))).length;
     const corpo = days.map((d) => {
       const ls = C.byDate[d] || [], inf = C.info[d];
       if (!ls.length) return inf && inf.kind !== 'letivo' ? `<h2>${PS.DOW_LONG[D.dow(d)]}, ${D.fmt(d)} · ${esc(inf.label || 'Sem aula')}</h2>` : '';
       return `<h2>${PS.DOW_LONG[D.dow(d)]}, ${D.fmt(d)}</h2>${ls.filter((L) => !PS.ehContinuacao(L)).map((L) => blocoAula(L, `${horaPDF(L)} · ${esc(PS.atribLabel(PS.atrib(L.atribId)))}`)).join('')}`;
     }).join('');
     return `<h1>${soEI() ? 'Propostas' : 'Planos de aula'} · semana de ${D.fmtY(days[0])} a ${D.fmtY(days[days.length - 1])}</h1>
-      <div class="pmeta">Prof. ${esc(p.nome)} · ${redesDe(p)}${p.uf ? ` · ${p.uf}` : ''} · ${all.length} ${TG().aulas} · ${comPlano} com plano</div>
+      <div class="pmeta">Prof. ${esc(p.nome)} · ${redesDe(p)}${p.uf ? ` · ${p.uf}` : ''} · ${all.length} ${TG().aulas} · ${comPlano} ${comPlano === 1 ? 'pronta ou dada' : 'prontas ou dadas'}</div>
       ${corpo || `<p>Sem ${TG().aulas} nesta semana.</p>`}
       <div class="pfoot">Gerado com ProfSimple em ${D.fmtY(D.today())}. ${TG().Habs}: Base Nacional Comum Curricular (MEC).</div>`;
   }
@@ -870,11 +849,11 @@
   /* planos de aula do período de uma turma, aula a aula (D2), no mesmo visual da semana */
   function periodoAulasDoc(atribId, pi) {
     const st = PS.state, p = st.profile, C = PS.compute(), pr = C.periods[pi], a = PS.atrib(atribId), T = TA(a);
-    const ls = (C.byAtrib[atribId] || []).filter((L) => L.p === pi), comPlano = ls.filter((L) => PS.lessonStatus(L) !== 'none').length;
+    const ls = (C.byAtrib[atribId] || []).filter((L) => L.p === pi), comPlano = ls.filter((L) => ['ready', 'done'].includes(PS.lessonStatus(L))).length;
     const lp = ls.filter((L) => !PS.ehContinuacao(L)); // aula dupla junta: um plano por bloco
     const corpo = lp.map((L, i) => `${i === 0 || lp[i - 1].date !== L.date ? `<h2>${PS.DOW_LONG[D.dow(L.date)]}, ${D.fmt(L.date)}</h2>` : ''}${blocoAula(L, `${horaPDF(L)} · ${esc(origemNoPeriodo(L))}`)}`).join('');
     return `<h1>${T.Aulas === 'Propostas' ? 'Propostas' : 'Planos de aula'} · ${esc(PS.atribLabel(a))} · ${pr.nome} (${D.fmtY(pr.inicio)} a ${D.fmtY(pr.fim)})</h1>
-      <div class="pmeta">Prof. ${esc(p.nome)} · ${redesDe(p)}${p.uf ? ` · ${p.uf}` : ''} · ${ls.length} ${T.aulas} · ${comPlano} com plano</div>
+      <div class="pmeta">Prof. ${esc(p.nome)} · ${redesDe(p)}${p.uf ? ` · ${p.uf}` : ''} · ${ls.length} ${T.aulas} · ${comPlano} ${comPlano === 1 ? 'pronta ou dada' : 'prontas ou dadas'}</div>
       ${corpo || `<p>Sem ${T.aulas} neste período.</p>`}
       <div class="pfoot">Gerado com ProfSimple em ${D.fmtY(D.today())}. ${T.Habs}: Base Nacional Comum Curricular (MEC).</div>`;
   }
@@ -937,6 +916,22 @@
 
   /* ---------- ações ---------- */
   const rerender = () => { PS.save(); PS.render(); };
+  /* só leitura (teste de 7 dias acabou, sem assinatura): campos desligados, botões de editar escondidos (app.css) e a tela
+     do 8º dia uma vez por sessão. O que ainda funciona: navegar, abrir aulas e planos, buscar na BNCC, e no Perfil
+     "Baixar uma cópia dos meus dados", "Apagar tudo e recomeçar" e "Excluir minha conta" (LGPD, art. 18, § 5º). */
+  const LEITURA_OK = new Set(['open-lesson', 'close-drawer', 'close-modal', 'ver-plan', 'diario-tab', 'week', 'open-more', 'close-sheet', 'sheet-go', 'plan-tab', 'bncc-more', 'orfao-ver', 'ir-horarios', 'plan-ir', 'copiar-dia', 'export-json', 'reset',
+    'print-week', 'print-plan', 'print-all', 'print-plan-periodo', 'print-aulas-periodo', 'print-chamada', 'print-diario', 'print-grade']); // PDF só do que o professor salvou (HoP, 9ec8a49f)
+  const BUSCA_OK = (el) => !!(el.dataset.bncc || el.id === 'rel-q' || el.id === 'pick-q' || el.dataset.relAll);
+  /* as travas valem só nas telas do app (não no "Entrar", nas perguntas iniciais nem no retorno do pagamento) */
+  const travaLeitura = () => PS.plano.soLeitura() && !!document.querySelector('#root > .shell');
+  function soLeituraNaTela() {
+    const ro = PS.plano.soLeitura();
+    document.body.classList.toggle('so-leitura', ro);
+    if (!ro) return;
+    document.querySelectorAll('.main input, .main select, .main textarea, .drawer input, .drawer select, .drawer textarea').forEach((el) => { if (!BUSCA_OK(el)) el.disabled = true; });
+    PS.plano.avisoLeitura();
+  }
+  PS.soLeituraOk = (act) => LEITURA_OK.has(act); // para os testes
   const ACT = {
     'open-lesson': (el) => { const L = PS.compute().byId[el.dataset.id]; PS.ui.drawer = L ? PS.aulaPrincipal(L).id : el.dataset.id; PS.render(); },
     /* aula dupla (B3): separar, juntar (soma os textos, nada se apaga) e ajustar os tempos (só os números) */
@@ -945,23 +940,24 @@
     'ajustar-tempos': () => { const L = aulaAberta(); if (!L || !PS.ajustarTempos(L)) { PS.render(); return; } rerender(); PS.toast(PS.textosAula(etapaDe(L.atribId)).dupla.toast.ajustou); },
     'close-drawer': () => { PS.ui.drawer = null; rerender(); },
     'close-modal': () => { PS.ui.modal = null; PS.render(); },
-    /* fases do plano (item B): gerar e completar só preenchem campos vazios; as outras só mudam o status */
+    /* fases do plano (item B): completar só preenche campos vazios; as outras só mudam o status (o rascunho do ProfSimple vira o plano) */
     fase: (el) => {
       const L = aulaAberta(); if (!L) return;
       const acao = el.dataset.val, X = PS.textosAula(etapaDe(L.atribId));
-      if (acao === 'gerar' || acao === 'completar') {
-        if (!ensureLesson(L)) return; // limite do Grátis: mostra o Pro
+      if (acao === 'completar') {
+        if (!ensureLesson(L)) return; // só leitura: mostra a tela de assinar
         const n = PS.completarRascunho(L);
-        rerender(); PS.toast(acao === 'gerar' ? X.toast.gerado : X.toast.completou(n));
+        rerender(); PS.toast(X.toast.completou(n));
         return;
       }
       if (acao === 'dada') {
         if (!PS.faseDaAula(L).podeDar) { PS.render(); return; }
-        const why = PS.plano.motivoBloqueio(L); if (why) { PS.plano.upsell(why); return; } // limite do Grátis antes de perguntar
+        const why = PS.plano.motivoBloqueio(L); if (why) { PS.plano.upsell(why); return; } // só leitura, antes de perguntar
         if (PS.precisaTema(L)) { PS.ui.modal = { type: 'tema-dada', id: L.id, tema: PS.sugestaoTema(L) }; PS.render(); setTimeout(() => document.getElementById('tema-dada')?.focus(), 30); return; }
         if (!ensureLesson(L)) return;
         PS.marcarDada(L); rerender(); PS.toast(X.toast.dada); return;
       }
+      if (acao === 'pronta' && !ensureLesson(L)) return;
       if (!PS.mudarFase(L, acao)) { PS.render(); return; }
       rerender(); PS.toast(X.toast[acao]);
     },
@@ -982,34 +978,15 @@
     'copy-lesson': (el) => {
       if (!PS.plano.isPro()) { PS.plano.upsell('copiar'); return; }
       const C = PS.compute(), L = C.lessons.find((x) => x.id === PS.ui.drawer), src = ensureLesson(L);
-      const target = (C.byAtrib[el.dataset.to] || []).find((x) => x.date >= L.date && PS.lessonStatus(x) === 'none');
+      const target = (C.byAtrib[el.dataset.to] || []).find((x) => x.date >= L.date && !PS.ehContinuacao(x) && !PS.lessonData(x)); // sem plano salvo (pode ter o rascunho do ProfSimple)
       if (!target) { PS.toast('Não há aula sem plano dessa turma a partir desta data.'); return; }
       PS.setLessonData(target, Object.assign({}, src, { status: 'draft', obs: '' }));
       PS.save(); PS.toast(`Copiado para ${PS.turma(PS.atrib(el.dataset.to).turmaId).nome} em ${D.fmtDay(target.date)}.`);
     },
-    'draft-week': () => {
-      if (!PS.plano.isPro()) { PS.plano.upsell('semana'); return; }
-      const C = PS.compute(), ws = PS.ui.week, we = D.add(ws, 6);
-      const n = PS.gerarRascunhos(C.lessons.filter((L) => L.date >= ws && L.date <= we), contaCriacao);
-      rerender(); PS.toast(`${n} rascunho(s) criados. Abra cada ${TG().aula} para revisar.`);
-    },
-    /* rascunhos do período inteiro (item D): só aulas sem plano, sempre como rascunho, depois de confirmar */
-    'draft-period': (el) => {
-      if (!PS.plano.isPro()) { PS.plano.upsell('periodo'); return; }
-      const p = Number(el.dataset.p), pr = PS.compute().periods[p]; if (!pr) return;
-      const X = PS.textosAula(soEI() ? 'EI' : 'EF'), n = PS.aulasSemPlano(PS.aulasDoPeriodo(p)).length;
-      if (!n) { PS.toast(X.nadaPeriodo(pr.nome)); return; }
-      PS.ui.modal = { type: 'confirma-periodo', p, n }; PS.render();
-    },
-    'periodo-ok': () => {
-      const m = PS.ui.modal; if (!m || !PS.plano.isPro()) return;
-      const n = PS.gerarRascunhos(PS.aulasDoPeriodo(m.p), contaCriacao); // de novo na hora: só as que continuam sem plano
-      PS.ui.modal = null; rerender(); PS.toast(PS.textosAula(soEI() ? 'EI' : 'EF').geradosPeriodo(n));
-    },
     /* chamada e diário (item C) */
     'diario-tab': (el) => { PS.ui.diarioAtrib = el.dataset.id; PS.render(); },
-    'print-chamada': (el) => { if (!PS.plano.liberado('chamada')) { PS.plano.upsell('chamada'); return; } printHTML(chamadaDoc(PS.ui.diarioAtrib, Number(el.dataset.p))); },
-    'print-diario': () => { if (!PS.plano.liberado('diario')) { PS.plano.upsell('diario'); return; } printHTML(diarioDoc(PS.ui.diarioAtrib)); },
+    'print-chamada': (el) => { printHTML(chamadaDoc(PS.ui.diarioAtrib, Number(el.dataset.p))); },
+    'print-diario': () => { printHTML(diarioDoc(PS.ui.diarioAtrib)); },
     'folha-coluna': (el) => { PS.setPrefsFolha(PS.ui.diarioAtrib, { coluna: el.dataset.val }); rerender(); },
     'copiar-dia': async (el) => {
       const d = PS.diarioPorDia(PS.ui.diarioAtrib).find((x) => x.date === el.dataset.date); if (!d) return;
@@ -1020,9 +997,9 @@
       const v = Number(el.dataset.val); PS.ui.week = v === 0 ? D.weekStart(focusDate()) : D.add(PS.ui.week, 7 * v); PS.render();
       if (v === 0 && innerWidth <= 640) requestAnimationFrame(() => document.querySelector('.day.today')?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
     },
-    'print-week': () => { if (!PS.plano.isPro()) { PS.plano.upsell('pdf'); return; } PS.state.flags.exportouSemana = true; PS.save(); printHTML(weekDoc()); },
-    'print-plan-periodo': (el) => { if (!PS.plano.isPro()) { PS.plano.upsell('pdf'); return; } PS.state.flags.exportouPeriodo = true; PS.save(); printHTML(planDoc([PS.ui.planAtrib], Number(el.dataset.p))); },
-    'print-aulas-periodo': (el) => { if (!PS.plano.isPro()) { PS.plano.upsell('pdf'); return; } PS.state.flags.exportouPeriodo = true; PS.save(); printHTML(periodoAulasDoc(PS.ui.planAtrib, Number(el.dataset.p))); },
+    'print-week': () => { PS.state.flags.exportouSemana = true; PS.save(); printHTML(weekDoc()); },
+    'print-plan-periodo': (el) => { PS.state.flags.exportouPeriodo = true; PS.save(); printHTML(planDoc([PS.ui.planAtrib], Number(el.dataset.p))); },
+    'print-aulas-periodo': (el) => { PS.state.flags.exportouPeriodo = true; PS.save(); printHTML(periodoAulasDoc(PS.ui.planAtrib, Number(el.dataset.p))); },
     'open-more': () => { PS.ui.sheet = 'mais'; PS.render(); },
     'close-sheet': () => { PS.ui.sheet = null; PS.render(); },
     'sheet-go': (el) => { const h = el.getAttribute('href'); PS.ui.sheet = null; if (location.hash === h) PS.render(); else location.hash = h; },
@@ -1052,8 +1029,8 @@
     'pick-hab': (el) => { if (!PS.plano.atribLiberada(PS.ui.planAtrib)) return; const pl = PS.planFor(PS.ui.planAtrib); pl.periodos[PS.ui.modal.p].push(el.dataset.code); rerender(); PS.toast(`${el.dataset.code} adicionada.`); },
     redistribute: () => { if (!PS.plano.atribLiberada(PS.ui.planAtrib)) return; if (!confirm('Redistribuir as habilidades desta turma? Suas mudanças manuais neste planejamento serão perdidas.')) return; PS.distribute(PS.state, PS.ui.planAtrib); rerender(); },
     'copy-plan': (el) => { if (!PS.plano.isPro()) { PS.plano.upsell('copiar'); return; } const src = PS.planFor(PS.ui.planAtrib); PS.state.plan[el.dataset.to] = JSON.parse(JSON.stringify(src)); rerender(); PS.toast(`Planejamento copiado para ${PS.turma(PS.atrib(el.dataset.to).turmaId).nome}.`); },
-    'print-plan': () => { if (!PS.plano.isPro()) { PS.plano.upsell('pdf'); return; } PS.state.flags.exportou = true; PS.save(); printHTML(planDoc([PS.ui.planAtrib])); },
-    'print-all': () => { if (!PS.plano.isPro()) { PS.plano.upsell('pdf'); return; } PS.state.flags.exportou = true; PS.save(); printHTML(planDoc(PS.state.atribs.map((a) => a.id))); },
+    'print-plan': () => { PS.state.flags.exportou = true; PS.save(); printHTML(planDoc([PS.ui.planAtrib])); },
+    'print-all': () => { PS.state.flags.exportou = true; PS.save(); printHTML(planDoc(PS.state.atribs.map((a) => a.id))); },
     'print-grade': () => { // com as cores da tela (print-color-adjust: exact no CSS de impressão)
       const st = PS.state, p = st.profile, days = [...p.dias].sort();
       const turnos = Object.keys(PS.TURNOS).filter((t) => st.turmas.some((x) => x.turno === t));
@@ -1145,12 +1122,14 @@
   };
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-act]'); if (!el || !PS.state) return;
+    if (travaLeitura() && ACT[el.dataset.act] && !LEITURA_OK.has(el.dataset.act)) { e.preventDefault(); PS.plano.upsell('leitura'); return; } // só leitura
     if (el.dataset.act === 'pick-all' && e.type === 'click') { /* tratado no change */ }
     const fn = ACT[el.dataset.act]; if (fn && el.dataset.act !== 'pick-all') { e.preventDefault(); fn(el, e); }
   });
   let saveT;
   document.addEventListener('input', (e) => {
     const el = e.target; if (!PS.state) return;
+    if (travaLeitura() && !BUSCA_OK(el)) return; // só leitura: o campo já vem desligado
     if (el.dataset.field && PS.ui.drawer) {
       const L = aulaAberta(); const novo = !PS.lessonData(L); const d = ensureLesson(L); if (!d) { el.value = ''; return; }
       d[el.dataset.field] = el.value; clearTimeout(saveT); saveT = setTimeout(PS.save, 300);
@@ -1168,6 +1147,7 @@
   });
   document.addEventListener('change', (e) => {
     const el = e.target; if (!PS.state) return;
+    if (travaLeitura() && !BUSCA_OK(el)) { PS.render(); PS.plano.upsell('leitura'); return; } // só leitura
     const st = PS.state, p = st.profile;
     if (el.dataset.act === 'pick-all') { ACT['pick-all'](el); return; }
     if (el.dataset.hab && PS.ui.drawer) {
@@ -1258,6 +1238,7 @@
   };
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-restore]'); if (!el) return;
+    if (PS.plano.soLeitura()) { e.preventDefault(); PS.plano.upsell('leitura'); return; } // restaurar troca o ano: é editar
     e.preventDefault(); PS.restoreFromFile();
   });
 

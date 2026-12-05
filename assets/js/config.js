@@ -22,6 +22,9 @@ window.PS_CONFIG = {
     mensal: '',
     anual: '',
     portal: '',
+    /* abertura: o dia em que as vendas abrem (AAAA-MM-DD). Quem montou o ano antes começa o teste de 7 dias nesse dia.
+       Vazio = o teste conta do dia em que o professor montou o ano. Preencher junto com os links acima. */
+    abertura: '',
     precoMensal: 'R$ 14,90',
     precoAnual: 'R$ 119',
   },

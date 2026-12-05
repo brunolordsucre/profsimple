@@ -259,10 +259,11 @@
           <h1 class="ob-q">${q.q(a)}</h1>
           <p class="ob-help">${typeof q.help === 'function' ? q.help(OB.a) : q.help}</p>
           <div id="ob-ans">${q.render(a)}</div>
+          ${avisoTeste()}
         </section>
         <div class="ob-foot">
           <span class="ob-hint">${OB.step === 0 ? 'Leva uns 4 minutos. Tudo pode ser editado depois.<br>Tem uma cópia de segurança? <button type="button" class="linkbtn" data-restore>Restaurar de um arquivo</button>' : 'Pressione Enter para continuar'}</span>
-          <button class="btn btn-primary btn-lg" data-ob="next" ${q.valid(a) ? '' : 'disabled'}>${OB.step === Q.length - 1 ? 'Gerar meu ano letivo ✨' : 'Continuar →'}</button>
+          <button class="btn btn-primary btn-lg" data-ob="next" ${q.valid(a) ? '' : 'disabled'}>${OB.step === Q.length - 1 ? 'Gerar meu ano letivo' : 'Continuar →'}</button>
         </div>
       </main></div>`;
     if (window.Owl) {
@@ -288,12 +289,22 @@
     if (!Q[OB.step].valid(OB.a)) return;
     if (OB.step < Q.length - 1) { OB.step++; renderOB(); window.scrollTo(0, 0); } else finish();
   }
+  /* o ano salvo do professor (não o da demonstração), para o aviso do teste e para manter o dia em que ele montou o ano */
+  const anoSalvo = () => { try { const r = JSON.parse(localStorage.getItem(PS.KEY) || 'null'); return r && r.profile && !r.profile.demo ? r : null; } catch (e) { return null; } };
+  /* teste de 7 dias (Jurídico 06, 1.2, aviso 1): antes de começar, na 1ª e na última pergunta. Só com as vendas abertas e
+     para quem ainda não montou o ano ("Refazer as perguntas" não reinicia o teste) */
+  function avisoTeste() {
+    if (!PS.plano || !PS.plano.vendasAbertas() || PS.isDemo() || anoSalvo() || (OB.step !== 0 && OB.step !== Q.length - 1)) return '';
+    return `<div class="callout info ob-teste" role="note"><span>🗓️</span><span>${PS.plano.textos.antes()}</span></div>`;
+  }
   function finish() {
     const p = JSON.parse(JSON.stringify(OB.a));
     p.nome = p.nome.trim();
     p.outros = (p.outros || []).filter((o) => o.anos.length); // B1: componente sem ano não vira turma
     PS.setDemo(false); // o ano montado aqui é do professor, não da demonstração
+    const antes = anoSalvo();
     const st = PS.buildFromProfile(p);
+    if (antes && antes.createdAt) st.createdAt = antes.createdAt; // refazer as perguntas não reinicia o teste de 7 dias
     PS.save();
     OB.a = null;
     PS.generating(st);

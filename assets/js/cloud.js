@@ -362,7 +362,7 @@
     if (!location.hash.startsWith('#/entrar')) { if (onShell()) PS.render(); if (PS.plano) PS.plano.retomar(); return; }
     location.hash = PS.load() ? '#/inicio' : '#/comecar';
     PS.route();
-    if (PS.plano) PS.plano.retomar(); // veio do "Assinar o Pro": continua para o pagamento
+    if (PS.plano) PS.plano.retomar(); // veio do "Assinar": continua para o pagamento
   }
   Cloud.renderLogin = () => {
     const root = document.getElementById('root');
@@ -378,7 +378,7 @@
     const body = L.step === 'email'
       ? `<h1>Entrar no ProfSimple</h1>
         <p class="muted">Digite seu e-mail. Mandamos um código de acesso: sem senha para lembrar.${hasLocal ? ' O que você já fez neste navegador vai junto para a sua conta.' : ''}</p>
-        ${PS.plano && PS.plano.querPro() ? '<div class="callout info"><span>⭐</span><span>Entre para assinar o Pro: ele fica ligado ao seu e-mail. Depois de entrar, você segue para o pagamento.</span></div>' : ''}
+        ${PS.plano && PS.plano.querPro() ? '<div class="callout info"><span>⭐</span><span>Entre para assinar: a assinatura fica ligada ao seu e-mail. Depois de entrar, você segue para o pagamento.</span></div>' : ''}
         <form data-auth="send" novalidate>
           <div class="field"><label for="auth-email">Seu e-mail</label>
           <input id="auth-email" class="input input-xl" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="voce@exemplo.com" value="${esc(L.email)}" required></div>
@@ -485,17 +485,17 @@
   Cloud.bannerHTML = () => {
     if (!PS.isDemo() && Cloud.user && Cloud.legalPending) return `<div class="callout info cloud-nudge" role="status"><span>📄</span><span><b>Atualizamos os Termos de Uso e a Política de Privacidade.</b> Leia os ${legalLinks()}. Confirme que você aceita a nova versão. <button type="button" class="btn btn-primary btn-xs" data-cloud="accept-legal">Li e aceito</button></span></div>`;
     if (PS.isDemo() || !Cloud.configured || Cloud.user) return '';
-    return `<div class="callout info cloud-nudge"><span>☁️</span><span><b>Seus dados estão só neste navegador.</b> Crie sua conta grátis para não perder nada e abrir no celular ou em outro computador. <a href="#/entrar"><b>Criar conta</b></a></span></div>`;
+    return `<div class="callout info cloud-nudge"><span>☁️</span><span><b>Seus dados estão só neste navegador.</b> Crie sua conta para não perder nada e abrir no celular ou em outro computador. <a href="#/entrar"><b>Criar conta</b></a></span></div>`;
   };
   Cloud.dataCardHTML = () => {
     if (!Cloud.configured || PS.isDemo()) return null;
-    if (!Cloud.user) return `<p class="muted" style="font-size:14px">Seus dados estão salvos só neste navegador. Crie uma conta grátis para guardar na nuvem e abrir em outros aparelhos. Nenhum dado de aluno é coletado.</p>
+    if (!Cloud.user) return `<p class="muted" style="font-size:14px">Seus dados estão salvos só neste navegador. Crie uma conta para guardar na nuvem e abrir em outros aparelhos. Nenhum dado de aluno é coletado.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn btn-primary btn-sm" href="#/entrar">Entrar ou criar conta</a><button class="btn btn-ghost btn-sm" data-act="export-json">Baixar uma cópia dos meus dados</button><button class="btn btn-ghost btn-sm" data-restore>Restaurar de um arquivo</button><button class="btn btn-ghost btn-sm" data-act="reset" style="color:var(--coral)">Apagar tudo e recomeçar</button></div>`;
     const pro = Cloud.isPro(), until = Cloud.plan.access_until ? PS.d.fmtY(String(Cloud.plan.access_until).slice(0, 10)) : '';
     const portal = pro && Cloud.plan.provider === 'stripe' && PS.plano && PS.plano.urlPortal ? PS.plano.urlPortal() : null;
     return `<table class="tbl" style="margin-bottom:12px"><tbody>
         <tr><td class="muted">Conta</td><td><b>${esc(Cloud.user.email)}</b></td></tr>
-        <tr><td class="muted">Plano</td><td>${pro ? `<b>Pro</b>${until ? ` <span class="muted">· até ${until}${Cloud.plan.status === 'canceled' ? ' (cancelado)' : ''}</span>` : ''}` : 'Grátis'}</td></tr>
+        <tr><td class="muted">Assinatura</td><td>${pro ? `<b>Ativa</b>${until ? ` <span class="muted">· até ${until}${Cloud.plan.status === 'canceled' ? ' (cancelada)' : ''}</span>` : ''}` : PS.plano && PS.plano.soLeitura() ? 'Só leitura (o teste de 7 dias terminou)' : PS.plano && PS.plano.emTeste() ? PS.plano.textos.contador(PS.plano.faltam()) : 'Sem assinatura'}</td></tr>
         <tr><td class="muted">Salvamento</td><td>${Cloud.statusHTML()}</td></tr></tbody></table>
       <p class="muted" style="font-size:13.5px;margin-top:0">Seus dados ficam na sua conta e neste aparelho. Nenhum dado de aluno é coletado.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap">${portal ? `<a class="btn btn-ghost btn-sm" href="${esc(portal)}" target="_blank" rel="noopener" data-portal>Gerenciar assinatura</a>` : ''}<button class="btn btn-ghost btn-sm" data-act="export-json">Baixar uma cópia dos meus dados</button><button class="btn btn-ghost btn-sm" data-restore>Restaurar de um arquivo</button><button class="btn btn-ghost btn-sm" data-cloud="logout">Sair da conta</button><button class="btn btn-ghost btn-sm" data-cloud="delete-account" style="color:var(--coral)">Excluir minha conta</button></div>`;

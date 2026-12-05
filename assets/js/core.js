@@ -357,6 +357,8 @@ PS.entregas = (p) => {
 /* Confere um ano letivo vindo de arquivo (restaurar backup) antes de usar.
    Recusa o que quebraria o app e descarta campos estranhos: um arquivo recebido
    de outra pessoa não pode injetar HTML nem códigos inválidos na tela. */
+/* dia em que o ano foi montado (conta o teste de 7 dias): data válida e nunca no futuro; senão, agora */
+const criadoValido = (v) => { const t = typeof v === 'string' ? Date.parse(v) : NaN, agora = Date.now(); return Number.isFinite(t) && t <= agora + 864e5 ? new Date(Math.min(t, agora)).toISOString() : new Date(agora).toISOString(); };
 PS.validateState = (raw) => {
   const fail = (m) => { throw new Error(m); };
   const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -486,8 +488,8 @@ PS.validateState = (raw) => {
   if (isObj(raw.flags)) Object.entries(raw.flags).forEach(([k, v]) => { if (WORD.test(k) && typeof v === 'boolean') flags[k] = v; });
   const unplaced = {};
   if (isObj(raw.unplaced)) Object.entries(raw.unplaced).forEach(([k, v]) => { if (aIds.has(k) && Number.isInteger(v) && v > 0) unplaced[k] = v; });
-  const out = { v: 1, profile: p, turmas, atribs, grade, unplaced, cal, plan, aulas, semAula, flags, createdAt: typeof raw.createdAt === 'string' ? raw.createdAt.slice(0, 40) : new Date().toISOString() };
-  if (isObj(raw.limites)) { // plano Grátis: turma escolhida e planos de aula criados por mês
+  const out = { v: 1, profile: p, turmas, atribs, grade, unplaced, cal, plan, aulas, semAula, flags, createdAt: criadoValido(raw.createdAt) };
+  if (isObj(raw.limites)) { // do antigo plano Grátis (até 05/12): turma escolhida e planos criados por mês. Não é mais usado; fica para documentos antigos
     const l = { criados: {} };
     if (tIds.has(raw.limites.turma)) l.turma = raw.limites.turma;
     if (isObj(raw.limites.criados)) Object.keys(raw.limites.criados).filter((m) => /^\d{4}-\d{2}$/.test(m)).sort().slice(-24).forEach((m) => {
@@ -964,7 +966,7 @@ PS.suggest = (L) => {
 
 /* ---------- B3 · aula dupla com um plano só (Pedagógico 07, seção 3; desenho em launch/engenharia/10) ----------
    Um bloco junto tem um plano só, guardado na 1ª aula (aulas[id da 1ª]); para as outras aulas, PS.lessonData devolve
-   esse plano. Por isso "dada", diário, contagens e o Grátis valem para o bloco sem regra nova.
+   esse plano. Por isso "dada", diário e contagens valem para o bloco sem regra nova.
    Decisão, nesta ordem (juntaBloco):
    1. outra aula do bloco já tem plano próprio: não junta (nunca esconde um plano; "Juntar num plano só" soma os textos);
    2. "Sempre separar as aulas duplas nesta turma" (atribs[].separarDuplas): não junta;
@@ -1146,6 +1148,38 @@ PS.bindAulas = (st) => {
   return st;
 };
 PS.lessonData = (L) => { const a = PS.state.aulas[PS.idDoPlano(L)]; return a && (!a.atribId || a.atribId === L.atribId) ? a : null; };
+/* ---------- aulas criadas pelo ProfSimple (decisão do Bruno, 05/12) ----------
+   Toda aula sem plano salvo mostra o rascunho do PS.draft (progressão do M9, aula dupla do B3, "Outros" do B1),
+   calculado na hora, só das aulas que aparecem, e nunca salvo. Enquanto o professor não mexe, o rascunho acompanha as
+   mudanças do planejamento. O plano só é gravado (PS.materializar) quando ele edita um campo, muda as habilidades ou a fase.
+   Sem base (nenhuma habilidade ou objetivo no período; nos "Outros", nenhum conteúdo), não há rascunho: o ProfSimple não
+   inventa conteúdo. Nenhum campo novo no documento. */
+PS.temRascunhoAuto = (L) => {
+  if (!L || PS.lessonData(L)) return false;
+  if (PS.plano && PS.plano.soLeitura && PS.plano.soLeitura()) return false; // só leitura: só o que o professor salvou, na tela e no PDF (HoP 9ec8a49f)
+  const P = PS.aulaPrincipal(L);
+  return PS.ehOutro(PS.atrib(P.atribId)) ? !!PS.itemDaAula(P) : PS.suggest(P).length > 0;
+};
+PS.rascunhoAuto = (L) => {
+  if (!PS.temRascunhoAuto(L)) return null;
+  const P = PS.aulaPrincipal(L), C = PS.compute(), m = C.auto || (C.auto = new Map()); // some junto com o cache (PS.save)
+  if (!m.has(P.id)) {
+    const habs = PS.suggest(P);
+    m.set(P.id, Object.freeze(Object.assign(PLANO_VAZIO(), PS.draft(P, habs), { habs: Object.freeze([...habs]), status: 'draft', auto: true })));
+  }
+  return m.get(P.id);
+};
+/* o plano que a tela mostra: o salvo ou, sem plano salvo, o rascunho calculado (auto: true) */
+PS.planoDaAula = (L) => PS.lessonData(L) || PS.rascunhoAuto(L);
+/* grava o rascunho como plano do professor (status 'draft'), na hora em que ele mexe; sem base, um plano vazio */
+PS.materializar = (L) => {
+  const P = PS.aulaPrincipal(L); if (PS.lessonData(P)) return PS.lessonData(P);
+  const r = PS.rascunhoAuto(P), rec = Object.assign(PLANO_VAZIO(), r ? Object.assign({}, r, { habs: [...r.habs] }) : { habs: PS.suggest(P) });
+  delete rec.auto; rec.status = 'draft';
+  PS.setLessonData(P, rec);
+  if (PS._cache && PS._cache.auto) PS._cache.auto.delete(P.id);
+  return PS.lessonData(P);
+};
 /* grava o plano de uma aula; se a chave tiver plano de outra turma, ele vai para "Planos sem aula".
    Aula dupla junta (B3): grava na 1ª aula do bloco e salva a escolha 'juntar' (o bloco não se separa sozinho). */
 PS.setLessonData = (L, rec) => {
@@ -1213,7 +1247,7 @@ PS.planosSemAula = () => {
   Object.entries(st.aulas).forEach(([k, a]) => { if (a && a.atribId && !ids.has(k) && PS.atrib(a.atribId)) lista.push({ k, guardado: false, a, origem: k }); });
   return lista.filter((x) => x.a.status !== 'none').sort((x, y) => ordemDe(x.origem).localeCompare(ordemDe(y.origem)));
 };
-PS.lessonStatus = (L) => { const a = PS.lessonData(L); return a ? a.status : 'none'; };
+PS.lessonStatus = (L) => { const a = PS.lessonData(L); return a ? a.status : PS.temRascunhoAuto(L) ? 'draft' : 'none'; }; // rascunho do ProfSimple conta como rascunho
 PS.STATUS = { none: ['Sem plano', 'b-none'], draft: ['Rascunho', 'b-draft'], ready: ['Pronta', 'b-ready'], done: ['Dada', 'b-done'] };
 PS.workedCodes = (atribId) => {
   const C = PS.compute(); const set = new Set();
@@ -1223,30 +1257,31 @@ PS.workedCodes = (atribId) => {
 
 /* ---------- fases do plano de aula: sem plano → rascunho → pronta → dada ----------
    Pedagógico 06, seção 2, aprovada pelo HoP em 04/12. Uma ação principal por fase:
-   - antes do dia da aula: sem plano → Gerar rascunho; rascunho → Marcar como pronta (2ª: Completar com o rascunho);
+   Desde 05/12 não há "Gerar rascunho": a aula sem plano já mostra o rascunho do ProfSimple (fase 'draft', auto: true).
+   - antes do dia da aula: rascunho → Marcar como pronta (2ª: Completar com o rascunho, só no rascunho salvo);
      pronta → sem principal, só o aviso de quando dá para marcar (2ª: Completar com o rascunho);
+     sem plano e sem base para o rascunho → sem ação: o professor escreve nos campos;
    - no dia da aula ou depois: Marcar como dada é a principal em qualquer fase, até sem plano
-     (2ª: Gerar rascunho, sem plano; Marcar como pronta, no rascunho);
+     (2ª: Marcar como pronta, no rascunho);
    - dada: "Aula dada em dd/mm" (a data da aula, não a do clique) e Desfazer, que volta para a fase de antes.
    Nenhuma ação apaga o que o professor escreveu: as mudanças de fase só trocam o status, e o rascunho só preenche
    campos vazios. O app do celular usa as mesmas funções. */
 PS.faseDaAula = (L, hoje = PS.d.today()) => {
-  const a = PS.lessonData(L);
-  const status = a && PS.STATUS[a.status] ? a.status : 'none';
+  const a = PS.lessonData(L), auto = !a && PS.temRascunhoAuto(L);
+  const status = a && PS.STATUS[a.status] ? a.status : auto ? 'draft' : 'none';
   const podeDar = L.date <= hoje;
   const F = (podeDar ? {
-    none: ['dada', 'gerar'], draft: ['dada', 'pronta'], ready: ['dada', null], done: [null, 'desfazer'],
+    none: ['dada', null], draft: ['dada', 'pronta'], ready: ['dada', null], done: [null, 'desfazer'],
   } : {
-    none: ['gerar', null], draft: ['pronta', 'completar'], ready: [null, 'completar'], done: [null, 'desfazer'],
+    none: [null, null], draft: ['pronta', auto ? null : 'completar'], ready: [null, 'completar'], done: [null, 'desfazer'],
   })[status];
-  return { status, podeDar, date: L.date, principal: F[0], secundario: F[1], editavel: status !== 'done' };
+  return { status, auto, podeDar, date: L.date, principal: F[0], secundario: F[1], editavel: status !== 'done' };
 };
 const PLANO_VAZIO = () => ({ status: 'draft', habs: [], tema: '', objetivos: '', metodologia: '', recursos: '', avaliacao: '', tarefa: '', obs: '' });
 /* preenche só os campos vazios com o rascunho; devolve quantos campos preencheu. Aula dada não muda. */
 PS.completarRascunho = (L) => {
   L = PS.aulaPrincipal(L); // aula dupla junta: o rascunho é do bloco, com a pergunta de saída da 1ª aula
-  if (!PS.lessonData(L)) PS.setLessonData(L, Object.assign(PLANO_VAZIO(), { habs: PS.suggest(L) }));
-  const a = PS.lessonData(L);
+  const a = PS.materializar(L);
   if (a.status === 'done') return 0;
   if (!a.habs || !a.habs.length) a.habs = PS.suggest(L);
   const dr = PS.draft(L, a.habs);
@@ -1257,12 +1292,11 @@ PS.completarRascunho = (L) => {
 };
 /* muda a fase: 'pronta' (rascunho → pronta), 'dada' (qualquer fase → dada, só no dia da aula ou depois; sem plano, cria
    um vazio), 'desfazer' (dada → a fase de antes, guardada em antes). Só vale a ação que a fase oferece; senão, false.
-   O app confere o limite do Grátis antes de criar o plano (ensureLesson). */
+   No modo só leitura (teste acabou), o app não chega a chamar (ensureLesson). */
 PS.mudarFase = (L, acao, hoje = PS.d.today()) => {
   const f = PS.faseDaAula(L, hoje);
   if (!['pronta', 'dada', 'desfazer'].includes(acao) || (acao !== f.principal && acao !== f.secundario)) return false;
-  let a = PS.lessonData(L);
-  if (!a) a = PS.setLessonData(L, Object.assign(PLANO_VAZIO(), { habs: PS.suggest(L) }));
+  const a = PS.materializar(L); // o rascunho do ProfSimple vira o plano, com todos os campos
   if (acao === 'pronta') a.status = 'ready';
   else if (acao === 'dada') { a.antes = f.status === 'none' ? 'draft' : f.status; a.status = 'done'; }
   else { a.status = ['draft', 'ready'].includes(a.antes) ? a.antes : 'ready'; delete a.antes; }
@@ -1294,7 +1328,7 @@ PS.casaBusca = (it, q) => {
 
 /* "Marcar como dada" com o tema vazio pergunta o que foi trabalhado (vai para o diário), já preenchido com o resumo
    da habilidade principal. O que o professor escreveu no tema nunca é trocado. */
-PS.precisaTema = (L) => !String((PS.lessonData(L) || {}).tema || '').trim();
+PS.precisaTema = (L) => !String((PS.planoDaAula(L) || {}).tema || '').trim(); // o tema do rascunho do ProfSimple vale
 PS.sugestaoTema = (L) => {
   const a = PS.atrib(L.atribId);
   if (PS.ehOutro(a)) { const item = PS.itemDaAula(L); return item ? item.texto : ''; } // B1: o conteúdo do professor
@@ -1302,16 +1336,16 @@ PS.sugestaoTema = (L) => {
 };
 PS.marcarDada = (L, tema, hoje = PS.d.today()) => {
   if (!PS.faseDaAula(L, hoje).podeDar) return false;
-  if (!PS.lessonData(L)) PS.setLessonData(L, Object.assign(PLANO_VAZIO(), { habs: PS.suggest(L) }));
-  const a = PS.lessonData(L), t = String(tema || '').trim().slice(0, 20000);
-  if (t && !String(a.tema || '').trim()) a.tema = t;
+  const eraAuto = !PS.lessonData(L), a = PS.materializar(L), t = String(tema || '').trim().slice(0, 20000);
+  if (t && (eraAuto || !String(a.tema || '').trim())) a.tema = t; // o tema do rascunho do ProfSimple cede ao que o professor disse
   return PS.mudarFase(L, 'dada', hoje);
 };
 /* aulas sem plano (o que os rascunhos em lote preenchem) e as aulas de um período, de todas as turmas */
-PS.aulasSemPlano = (lessons) => lessons.filter((L) => !PS.ehContinuacao(L) && PS.faseDaAula(L).status === 'none'); // aula dupla junta: um rascunho por bloco
+PS.aulasSemPlano = (lessons) => lessons.filter((L) => !PS.ehContinuacao(L) && !PS.lessonData(L)); // aula dupla junta: um rascunho por bloco
 PS.aulasDoPeriodo = (p) => PS.compute().lessons.filter((L) => L.p === p);
-/* rascunhos em lote (semana ou período): só as aulas sem plano, sempre como rascunho. Devolve quantas.
-   cada(L) roda depois de cada rascunho (o app usa para a contagem do Grátis). */
+/* rascunhos em lote (semana ou período): só as aulas sem plano salvo, sempre como rascunho. Devolve quantas.
+   Desde 05/12 o app não tem mais o botão (as aulas já mostram o rascunho); fica para o app do celular e para os testes.
+   cada(L) roda depois de cada rascunho. */
 PS.gerarRascunhos = (lessons, cada) => {
   const alvo = PS.aulasSemPlano(lessons);
   alvo.forEach((L) => { PS.completarRascunho(L); if (cada) cada(L); });
@@ -1396,8 +1430,9 @@ PS.textoDoDia = (d) => [PS.d.fmt(d.date), d.temas.join('; '), d.habs.length ? d.
 
 /* frase do Início (Pedagógico 06, 1.3): aparece até o professor ter o 1º plano de aula (rascunho ou escrito por ele) */
 PS.temAlgumPlano = () => Object.values(PS.state.aulas || {}).some((a) => a && PS.STATUS[a.status] && a.status !== 'none');
-PS.fraseInicio = (temEI, soEI) => `Seu planejamento do ano já está montado, para você ajustar. ${soEI ? 'Cada proposta de experiência você monta quando abrir a proposta.'
-  : temEI ? 'O plano de cada aula (ou proposta, na Infantil) você cria quando abrir cada uma.' : 'O plano de cada aula você cria quando abrir a aula.'}`;
+// 05/12: as aulas já vêm com o rascunho do ProfSimple (antes: "O plano de cada aula você cria quando abrir a aula.")
+PS.fraseInicio = (temEI, soEI) => `Seu planejamento do ano já está montado, para você ajustar. ${soEI ? 'As propostas de experiência já vêm com um rascunho do ProfSimple: abra para revisar.'
+  : temEI ? 'As aulas (e as propostas, na Infantil) já vêm com um rascunho do ProfSimple: abra para revisar.' : 'As aulas já vêm com um rascunho do ProfSimple: abra para revisar.'}`;
 
 /* textos da tela de aula, da folha e do diário, por etapa (Pedagógico 06, seções 1 a 3). Saem de PS.termos;
    ficam fora do TERMOS porque ele é conferido contra a referência do Pedagógico. */
@@ -1458,8 +1493,12 @@ PS.textosAula = (etapa) => {
       : `Esta aula vem do seu Planejamento do ano. As aulas sem plano seguem o Planejamento; os planos que você já escreveu não mudam.${em ? ' No Ensino Médio, a BNCC não diz em que série cada habilidade entra (é o “13” do código EM13). A série é uma sugestão do ProfSimple: ajuste ao currículo da sua rede.' : ''}`,
     verPlanejamento: 'Ver no Planejamento',
     abrirPlanejamento: 'Abrir o Planejamento',
-    acao: { gerar: '✨ Gerar rascunho', pronta: 'Marcar como pronta', completar: 'Completar com o rascunho', dada: `Marcar como ${dada}`, desfazer: 'Desfazer' },
-    ouEscreva: 'Ou escreva direto nos campos.',
+    acao: { pronta: 'Marcar como pronta', completar: 'Completar com o rascunho', dada: `Marcar como ${dada}`, desfazer: 'Desfazer' },
+    // aulas criadas pelo ProfSimple (05/12)
+    autoSelo: `Rascunho do ProfSimple · revise antes da ${T.aula}`,
+    autoAjuda: `O ProfSimple montou este rascunho a partir do seu Planejamento. Enquanto você não mexer, ele acompanha as mudanças do Planejamento. Quando você editar um campo ou marcar ${ei ? 'a proposta' : 'a aula'}, ele fica salvo como seu.`,
+    semBase: (outro) => `Sem ${outro ? 'conteúdo' : ei ? 'objetivo' : 'habilidade'} no Planejamento deste período, então não há rascunho. Escreva nos campos ou complete o Planejamento.`,
+    revisar: (n, total) => `${n} de ${total} ${T.aulas} marcadas como prontas`,
     ajudaCompletar: 'Preenche só os campos vazios. O que você escreveu não muda.',
     prontaAntes: (d) => `<b>Pronta.</b> Você marca como ${dada} a partir de ${fd(d)}.`,
     dadaEm: (d) => `${ei ? 'Proposta realizada' : 'Aula dada'} em ${f(d)}`,
@@ -1473,15 +1512,8 @@ PS.textosAula = (etapa) => {
       pronta: ei ? 'Proposta marcada como pronta.' : 'Plano marcado como pronto.',
       dada: T.registrada,
       desfazer: 'Marcação desfeita.',
-      gerado: 'Rascunho criado. Revise e adapte à sua turma.',
       completou: (n) => (n ? `${n} campo(s) vazio(s) preenchido(s) com o rascunho. O que você escreveu não mudou.` : 'Os campos já estavam preenchidos. Nada foi trocado.'),
     },
-    // rascunhos do período inteiro (Pedagógico 06, 2.4)
-    rascunhosPeriodo: (periodo) => `Gerar rascunhos do ${periodo}`,
-    confirmaPeriodo: (n, periodo, alvo) => `${n === 1 ? `Vamos criar o rascunho da única ${T.aula} sem plano` : `Vamos criar rascunhos para as ${n} ${T.aulas} sem plano`} do ${periodo}${alvo ? ` de ${alvo}` : ', em todas as suas turmas'}. O que você já escreveu não muda. Os rascunhos são um ponto de partida: revise cada um antes da ${T.aula}.`,
-    botaoPeriodo: (n) => `Gerar ${n} ${n === 1 ? 'rascunho' : 'rascunhos'}`,
-    geradosPeriodo: (n) => `${n} rascunho(s) criado(s). Abra cada ${T.aula} para revisar.`,
-    nadaPeriodo: (periodo) => `Todas as ${T.aulas} do ${periodo} já têm plano.`,
     // folha de chamada (3.3)
     folha: {
       titulo: (fo, ano) => `Folha de chamada · ${fo.periodo} de ${ano} (${f(fo.inicio)} a ${f(fo.fim)})`,
