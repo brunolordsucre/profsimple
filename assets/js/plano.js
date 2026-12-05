@@ -56,6 +56,7 @@
   P.liberado = (recurso) => P.isPro() || !P.SO_PRO[recurso];
   const soEI = () => !!st() && st().turmas.length > 0 && st().turmas.every((t) => t.etapa === 'EI');
   const aula = () => (soEI() ? 'proposta' : 'aula');
+  const div = () => { const s = st(); return (s && s.profile && PS.DIVISOES[s.profile.divisao] && PS.DIVISOES[s.profile.divisao].nome) || 'bimestre'; };
 
   /* ---------- tela "Assine o Pro" ---------- */
   const MOTIVOS = {
@@ -65,12 +66,12 @@
     periodo: ['Rascunhos do período inteiro é do Pro', () => `Com o Pro, você gera de uma vez o rascunho de todas as ${aula()}s sem plano do período e depois revisa cada uma. No Grátis, você gera o rascunho de cada ${aula()}, um por vez, dentro dos ${LIMITE} planos do mês.`],
     chamada: ['Folha de chamada em PDF é do Pro', () => `Com o Pro, você imprime ou salva em PDF a folha de chamada de cada turma, com as datas de todas as ${aula()}s do período.`],
     diario: [() => (soEI() ? 'Registro das propostas realizadas em PDF é do Pro' : 'Diário do conteúdo dado em PDF é do Pro'), () => (soEI() ? 'Com o Pro, você imprime ou salva em PDF o registro das propostas realizadas de cada turma, com a data, o tema e os objetivos.' : 'Com o Pro, você imprime ou salva em PDF o registro das aulas dadas de cada turma, com a data, o tema e as habilidades.')],
-    pdf: ['Exportar em PDF para a coordenação é do Pro', () => 'Com o Pro, você exporta o planejamento anual e os planos de aula da semana. No Grátis, a grade horária pode ser impressa ou salva em PDF.'],
+    pdf: ['Exportar em PDF para a coordenação é do Pro', () => `Com o Pro, você exporta o planejamento anual, o planejamento do ${div()} e ${soEI() ? 'as propostas' : 'os planos de aula'} da semana ou do ${div()} inteiro. No Grátis, a grade horária pode ser impressa ou salva em PDF.`],
     copiar: ['Copiar entre turmas é do Pro', () => 'Com o Pro, você copia o planejamento anual e os planos de aula para outra turma do mesmo ano e ajusta o que for diferente.'],
     geral: ['Conheça o ProfSimple Pro', () => 'Para ter o ano inteiro planejado, em todas as turmas.'],
     continuar: ['Continuar para o pagamento', () => 'Pronto, você entrou. Escolha o plano para ir ao pagamento.'],
   };
-  const BENEFICIOS = ['Todas as suas turmas, com planejamento anual e planos de aula', 'Planos de aula ilimitados', 'Rascunhos da semana ou do período inteiro em 1 clique', 'Exportar em PDF para a coordenação: planejamento anual e planos da semana', 'Copiar planos entre turmas'];
+  const BENEFICIOS = ['Todas as suas turmas, com planejamento anual e planos de aula', 'Planos de aula ilimitados', 'Rascunhos da semana ou do período inteiro em 1 clique', () => `Exportar em PDF para a coordenação: planejamento anual, do ${div()} e ${soEI() ? 'propostas' : 'planos de aula'}`, 'Copiar planos entre turmas'];
   const val = (v) => (typeof v === 'function' ? v() : v);
 
   P.contatoHTML = () => {
@@ -96,7 +97,7 @@
       <div class="modal-b">
         <p style="margin-top:0">${val(d)}</p>
         <div class="pro-box"><div class="pro-h"><b>ProfSimple Pro</b>${CK.precoMensal ? `<span>${esc(CK.precoMensal)}/mês${CK.precoAnual ? ` ou ${esc(CK.precoAnual)}/ano` : ''}</span>` : ''}</div>
-          <ul>${BENEFICIOS.map((b) => `<li>${b}</li>`).join('')}</ul></div>
+          <ul>${BENEFICIOS.map((b) => `<li>${val(b)}</li>`).join('')}</ul></div>
         ${aberto ? '' : `<div class="callout info" style="margin-top:12px"><span>ℹ️</span><span>A assinatura ainda não está aberta.${contato ? ` Quer avisar que tem interesse? Fale com a gente: ${contato}.` : ' Volte em breve.'}</span></div>`}
         ${aberto && PS.cloud && !PS.cloud.user ? '<p class="muted" style="font-size:13px;margin:12px 0 0">Para assinar, você entra com o seu e-mail primeiro: o Pro fica ligado à sua conta e o seu ano letivo vai junto.</p>' : ''}
         <div class="pro-acts">${botoes}<button class="btn btn-ghost" data-pro="fechar">Agora não</button></div>

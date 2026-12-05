@@ -56,6 +56,9 @@
     a.entrega = PS.entregas(a); // perfil antigo (texto) vira lista
     const anos = anosDisponiveis(a); a.anos = a.anos.filter((k) => anos.includes(k));
     const comps = compsDisponiveis(a).map((c) => c.id); a.comps = a.comps.filter((c) => comps.includes(c));
+    // B1 · componentes fora da BNCC: só nos anos escolhidos, e nunca na Infantil
+    if (!Array.isArray(a.outros)) a.outros = [];
+    a.outros.forEach((o) => { o.anos = (o.anos || []).filter((k) => a.anos.includes(k) && !k.startsWith('EI')); });
     if (a.anos.some((k) => k.startsWith('EI')) && !a.comps.includes('ei:ALL')) a.comps.push('ei:ALL');
     a.anos.forEach((k) => {
       const t = a.turmasPorAno[k] || (a.turmasPorAno[k] = { qtd: 1, turno: a.turnos[0] || 'manha' });
@@ -95,9 +98,9 @@
           const list = cs.filter((c) => c.etapa === et); if (!list.length) return '';
           if (et === 'EI') return `<div class="chipgroup"><h4>${nome}</h4><div class="chips"><span class="chipbtn on">Campos de experiência (todos)</span></div><p class="ob-hint">Na Educação Infantil, a BNCC organiza o trabalho em 5 campos de experiência, e todos entram em todos os bimestres. Em vez de aulas, o ProfSimple sugere propostas de experiência, com observação e registro, sem nota.</p></div>`;
           return `<div class="chipgroup"><h4>${nome}</h4><div class="chips">${list.map((c) => chip('comps', c.id, c.nome, a.comps.includes(c.id))).join('')}</div></div>`;
-        }).join('') + (a.anos.some((k) => k.startsWith('EM')) ? `<div class="callout info"><span>ℹ️</span><span>No Ensino Médio, a BNCC organiza as habilidades por área e não diz em que série cada uma entra. O ProfSimple sugere as habilidades que combinam com o seu componente e as divide entre a 1ª, a 2ª e a 3ª série, sem repetir. É uma sugestão: ajuste ao currículo da sua rede.</span></div>` : '');
+        }).join('') + outrosBox(a) + (a.anos.some((k) => k.startsWith('EM')) ? `<div class="callout info"><span>ℹ️</span><span>No Ensino Médio, a BNCC organiza as habilidades por área e não diz em que série cada uma entra. O ProfSimple sugere as habilidades que combinam com o seu componente e as divide entre a 1ª, a 2ª e a 3ª série, sem repetir. É uma sugestão: ajuste ao currículo da sua rede.</span></div>` : '');
       },
-      valid: (a) => a.comps.length > 0 },
+      valid: (a) => a.comps.length > 0 || a.outros.some((o) => o.anos.length > 0) },
 
     { b: 2, q: () => 'Em quais dias e turnos você dá aula?', help: 'Considere todas as escolas onde você trabalha.',
       render: (a) => `<div class="chipgroup"><h4>Dias da semana</h4><div class="chips">${[1, 2, 3, 4, 5, 6].map((d) => `<button type="button" class="chipbtn ${a.dias.includes(d) ? 'on' : ''}" data-ob="multi-num" data-key="dias" data-val="${d}">${PS.DOW_LONG[d]}</button>`).join('')}</div></div>
@@ -120,6 +123,11 @@
           if (a.aulasPorAnoComp[key] === undefined) a.aulasPorAnoComp[key] = PS.DEFAULT_AULAS[c.id] ?? 2;
           const qtd = a.turmasPorAno[k].qtd;
           rows.push(`<tr><td><b>${PS.anoLabel(k)}</b> <span class="muted">· ${qtd} turma${qtd > 1 ? 's' : ''}</span></td><td>${esc(c.nome)}</td><td><input title="${PS.termos(k.slice(0, 2)).porSemana}"  type="number" min="0" max="15" class="num-in" data-ob="aulas" data-key="${key}" value="${a.aulasPorAnoComp[key]}"></td></tr>`);
+        }));
+        a.outros.forEach((o) => o.anos.forEach((k) => { // B1: componentes fora da BNCC
+          const key = `${k}|outro:${o.id}`, qtd = a.turmasPorAno[k].qtd;
+          if (a.aulasPorAnoComp[key] === undefined) a.aulasPorAnoComp[key] = 2;
+          rows.push(`<tr><td><b>${PS.anoLabel(k)}</b> <span class="muted">· ${qtd} turma${qtd > 1 ? 's' : ''}</span></td><td>${esc(o.nome)} <span class="muted">(fora da BNCC)</span></td><td><input title="Aulas/semana" type="number" min="0" max="15" class="num-in" data-ob="aulas" data-key="${key}" value="${a.aulasPorAnoComp[key]}"></td></tr>`);
         }));
         return `<table class="tbl-ob"><thead><tr><th>Ano</th><th>Componente</th><th>${soEI(a) ? 'Propostas/semana' : a.anos.some((k) => k.startsWith('EI')) ? 'Aulas ou propostas/semana' : 'Aulas/semana'}</th></tr></thead><tbody>${rows.join('')}</tbody></table><div id="ob-cap">${capacity(a)}</div>`;
       },
@@ -153,11 +161,26 @@
   ];
   PS.OB_QUESTIONS = Q;
 
+  /* B1 · "+ Outro componente (fora da BNCC)" (desenho 10, B1, item 1): nome livre, área mais próxima e os anos.
+     As aulas por semana entram na pergunta de sempre. A Infantil não tem: só aparece com anos do Fundamental ou do Médio. */
+  function outrosBox(a) {
+    const anos = a.anos.filter((k) => !k.startsWith('EI')); if (!anos.length) return '';
+    const n = OB.novo, lista = a.outros.map((o) => `<span class="chipbtn on outro-chip">${esc(o.nome)}${o.anos.length ? ` <span class="muted">· ${o.anos.map(PS.anoLabel).join(', ')}</span>` : ' <span class="muted">· escolha um ano</span>'}<button type="button" class="outro-x" data-ob="outro-del" data-key="${o.id}" aria-label="Tirar ${esc(o.nome)}">✕</button></span>`).join('');
+    const form = n ? `<div class="outro-form" role="group" aria-label="Novo componente fora da BNCC">
+        <label class="field"><span>Nome do componente</span><input class="input" id="ob-outro-nome" data-ob="outro-nome" maxlength="60" placeholder="Ex.: Matemática Financeira" value="${esc(n.nome)}"></label>
+        <label class="field"><span>Área mais próxima</span><select class="select" data-ob="outro-area">${[...Object.entries(PS.AREAS_OUTRO).map(([k, v]) => [k, v.nome]), ['', PS.AREA_OUTRA]].map(([k, nm]) => `<option value="${k}" ${n.area === k ? 'selected' : ''}>${nm}</option>`).join('')}</select></label>
+        <p class="ob-hint" style="margin:0">A área só escolhe as estratégias do rascunho e a pergunta de saída.</p>
+        ${anos.length > 1 ? `<div><span class="outro-l">Anos</span><div class="chips">${anos.map((k) => `<button type="button" class="chipbtn ${n.anos.includes(k) ? 'on' : ''}" data-ob="outro-ano" data-val="${k}">${PS.anoLabel(k)}</button>`).join('')}</div></div>` : ''}
+        <div class="outro-acts"><button type="button" class="btn btn-ghost btn-sm" data-ob="outro-cancelar">Cancelar</button><button type="button" class="btn btn-primary btn-sm" data-ob="outro-add" ${n.nome.trim() && n.anos.length ? '' : 'disabled'}>Adicionar</button></div></div>`
+      : `<button type="button" class="linkbtn outro-abrir" data-ob="outro-abrir">+ Outro componente (fora da BNCC)</button>`;
+    return `<div class="chipgroup outros-ob"><h4>Fora da BNCC</h4><p class="ob-hint" style="margin:0 0 8px">Componentes da parte diversificada ou dos itinerários, como Matemática Financeira ou Robótica. Os conteúdos você coloca depois, no Planejamento: o ProfSimple não inventa conteúdos.</p>${lista ? `<div class="chips">${lista}</div>` : ''}${form}</div>`;
+  }
   function capacity(a) {
     const per = {};
     a.anos.forEach((k) => {
       const t = a.turmasPorAno[k];
-      const sum = Object.entries(a.aulasPorAnoComp).filter(([key]) => key.startsWith(k + '|') && a.comps.includes(key.split('|')[1])).reduce((s, [, v]) => s + (Number(v) || 0), 0);
+      const vale = (comp) => a.comps.includes(comp) || (comp.startsWith('outro:') && (a.outros || []).some((o) => `outro:${o.id}` === comp && o.anos.includes(k)));
+      const sum = Object.entries(a.aulasPorAnoComp).filter(([key]) => key.startsWith(k + '|') && vale(key.split('|')[1])).reduce((s, [, v]) => s + (Number(v) || 0), 0);
       per[t.turno] = (per[t.turno] || 0) + sum * t.qtd;
     });
     const parts = Object.entries(per).map(([tu, n]) => {
@@ -208,7 +231,8 @@
   PS.startOnboarding = (prefill) => {
     OB.step = 0;
     window.PS_METRICAS && PS_METRICAS.track('onb_inicio');
-    OB.a = Object.assign({ nome: '', experiencia: '', redes: [], uf: '', etapas: [], anos: [], comps: [], dias: [1, 2, 3, 4, 5], turnos: ['manha'], turmasPorAno: {}, aulasPorAnoComp: {}, duracao: 50, divisao: 'bimestre', entrega: [], desafios: [] }, defaultDates(), prefill || {});
+    OB.a = Object.assign({ nome: '', experiencia: '', redes: [], uf: '', etapas: [], anos: [], comps: [], dias: [1, 2, 3, 4, 5], turnos: ['manha'], turmasPorAno: {}, aulasPorAnoComp: {}, duracao: 50, divisao: 'bimestre', entrega: [], desafios: [], outros: [] }, defaultDates(), prefill || {});
+    OB.a.outros = (OB.a.outros || []).map((o) => Object.assign({}, o, { anos: (o.anos || []).slice() })); OB.novo = null;
     renderOB();
   };
   function renderOB() {
@@ -267,6 +291,7 @@
   function finish() {
     const p = JSON.parse(JSON.stringify(OB.a));
     p.nome = p.nome.trim();
+    p.outros = (p.outros || []).filter((o) => o.anos.length); // B1: componente sem ano não vira turma
     PS.setDemo(false); // o ano montado aqui é do professor, não da demonstração
     const st = PS.buildFromProfile(p);
     PS.save();
@@ -304,6 +329,12 @@
     setTimeout(() => { location.hash = '#/inicio'; PS.route(); }, done + 1100);
   };
 
+  function addOutroOB() {
+    const a = OB.a, n = OB.novo; if (!n) return;
+    const nome = n.nome.replace(/\s+/g, ' ').trim().slice(0, 60); if (!nome || !n.anos.length) return;
+    a.outros.push({ id: PS.uid(), nome, area: PS.AREAS_OUTRO[n.area] ? n.area : null, anos: n.anos.slice() });
+    OB.novo = null; renderOB();
+  }
   /* eventos */
   document.addEventListener('click', (e) => {
     const t = e.target.closest('[data-ob]'); if (!t || !OB.a) return;
@@ -320,6 +351,16 @@
         arr.push(v);
       }
       renderOB();
+    } else if (act === 'outro-abrir') {
+      OB.novo = { nome: '', area: '', anos: a.anos.filter((k) => !k.startsWith('EI')) }; renderOB(); setTimeout(() => document.getElementById('ob-outro-nome')?.focus(), 20);
+    } else if (act === 'outro-cancelar') { OB.novo = null; renderOB();
+    } else if (act === 'outro-ano' && OB.novo) {
+      const arr = OB.novo.anos, i = arr.indexOf(val); if (i >= 0) arr.splice(i, 1); else arr.push(val); renderOB();
+    } else if (act === 'outro-add') { addOutroOB();
+    } else if (act === 'outro-del') {
+      a.outros = a.outros.filter((o) => o.id !== key);
+      Object.keys(a.aulasPorAnoComp).forEach((k) => { if (k.endsWith(`|outro:${key}`)) delete a.aulasPorAnoComp[k]; });
+      renderOB();
     } else if (act === 'qtd') {
       const tp = a.turmasPorAno[key]; tp.qtd = Math.max(1, Math.min(10, tp.qtd + Number(val))); renderOB();
     } else if (act === 'next') next();
@@ -329,6 +370,7 @@
     const t = e.target.closest('[data-ob]'); if (!t || !OB.a) return;
     const a = OB.a, act = t.dataset.ob, key = t.dataset.key;
     if (act === 'text') a[key] = t.value;
+    else if (act === 'outro-nome' && OB.novo) { OB.novo.nome = t.value; const btn = document.querySelector('[data-ob="outro-add"]'); if (btn) btn.disabled = !(t.value.trim() && OB.novo.anos.length); }
     else if (act === 'aulas') { a.aulasPorAnoComp[key] = Math.max(0, Math.min(15, Number(t.value) || 0)); const c = document.getElementById('ob-cap'); if (c) c.innerHTML = capacity(a); }
     else if (act === 'date') { a[key] = t.value; const c = document.getElementById('ob-letivos'); if (c) c.innerHTML = letivosBox(a); }
     else if (act === 'hor-inicio') setHorario(a, key, 'inicio', t.value);
@@ -338,6 +380,7 @@
     const t = e.target.closest('[data-ob]'); if (!t || !OB.a) return;
     const a = OB.a, act = t.dataset.ob, key = t.dataset.key;
     if (act === 'select') { a[key] = t.value; refreshNext(); }
+    else if (act === 'outro-area' && OB.novo) OB.novo.area = t.value;
     else if (act === 'turno') { a.turmasPorAno[key].turno = t.value; renderOB(); }
     else if (act === 'hor-inicio') setHorario(a, key, 'inicio', t.value);
     else if (act === 'hor-int') setHorario(a, key, 'intervalo', t.value);
@@ -345,6 +388,8 @@
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' || !OB.a || !document.querySelector('.ob')) return;
     if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'BUTTON') return;
-    e.preventDefault(); next();
+    e.preventDefault();
+    if (e.target.dataset && (e.target.dataset.ob === 'outro-nome' || e.target.dataset.ob === 'outro-area')) { addOutroOB(); return; } // B1: Enter no nome adiciona o componente
+    next();
   });
 })();
