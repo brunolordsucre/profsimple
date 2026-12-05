@@ -88,7 +88,7 @@
     build() {
       const id = this.id, view = Array.isArray(this.o.view) ? this.o.view : (VIEWS[this.o.view] || G.vb), [vx, vy, vw, vh] = view;
       const clip = this.o.view === 'head';
-      const svg = this.svg = el('svg', { viewBox: `${vx} ${vy} ${vw} ${vh}`, class: 'sofia-rig', role: 'img', 'aria-label': 'Sofia, a coruja professora', style: `width:100%;height:100%;display:block;overflow:${clip ? 'hidden' : 'visible'};touch-action:manipulation` });
+      const svg = this.svg = el('svg', { viewBox: `${vx} ${vy} ${vw} ${vh}`, class: 'sofia-rig', role: 'img', 'aria-label': 'Sofia, a coruja do ProfSimple', style: `width:100%;height:100%;display:block;overflow:${clip ? 'hidden' : 'visible'};touch-action:manipulation` });
       const defs = el('defs', null, svg);
       // máscaras: cabeça (acima do pescoço) e corpo (abaixo), com borda suave
       const lg = (gid, stops) => { const g = el('linearGradient', { id: gid, gradientUnits: 'userSpaceOnUse', x1: 0, y1: 0, x2: 0, y2: G.body.h }, defs); stops.forEach(([o, c]) => el('stop', { offset: o, 'stop-color': c }, g)); };

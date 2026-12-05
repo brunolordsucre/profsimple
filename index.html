@@ -10,11 +10,10 @@
   <meta name="theme-color" content="#1d5c4f">
   <link rel="icon" type="image/png" href="assets/img/sofia-3d/favicon.png">
   <link rel="apple-touch-icon" href="assets/img/sofia-3d/apple-touch-icon.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="preload" as="font" type="font/woff2" href="assets/fonts/plus-jakarta-sans-latin.woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/fonts.css?v=1">
   <link rel="stylesheet" href="assets/css/base.css?v=11">
-  <link rel="stylesheet" href="assets/css/site.css?v=13">
+  <link rel="stylesheet" href="assets/css/site.css?v=14">
   <link rel="preload" as="image" href="assets/img/sofia-3d/rig/body.png?v=9">
 </head>
 <body class="site">
@@ -29,7 +28,7 @@
 <header class="nav" id="nav"><div class="wrap">
   <a class="logo" href="#topo" aria-label="ProfSimple, início"><span class="logo-owl" data-owl aria-hidden="true"></span><span>Prof<b>Simple</b></span></a>
   <nav class="links"><a href="#produto">Produto</a><a href="#como">Como funciona</a><a href="#para-quem">Para quem</a><a href="#precos">Preços</a><a href="#faq">Dúvidas</a></nav>
-  <div class="right"><a class="login" href="app.html">Entrar</a><a class="btn btn-primary" href="app.html#/onboarding" data-magnetic>Começar grátis</a></div>
+  <div class="right"><a class="login" href="app.html#/entrar">Entrar</a><a class="btn btn-primary" href="app.html#/comecar" data-magnetic>Começar grátis</a></div>
 </div></header>
 
 <main id="topo">
@@ -52,7 +51,7 @@
         <li style="--d:1.45s"><i><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4L18 8" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></i>Planos de aula</li>
       </ul>
       <div class="h-ctas">
-        <a class="btn btn-primary btn-xl btn-shine" href="app.html#/onboarding" data-magnetic>Organizar meu ano grátis <span class="arr">→</span></a>
+        <a class="btn btn-primary btn-xl btn-shine" href="app.html#/comecar" data-magnetic>Organizar meu ano grátis <span class="arr">→</span></a>
         <a class="btn btn-white btn-xl" href="app.html#/demo" data-magnetic><span class="play">▶</span>Ver demonstração</a>
       </div>
       <div class="h-micro">
@@ -82,7 +81,7 @@
         </div>
       </div>
 
-      <div class="fcard fc-days"><div class="ico">📅</div><div><div class="num" data-count="206">206</div><div class="lbl">dias letivos · demo 2027</div></div></div>
+      <div class="fcard fc-days"><div class="ico">📅</div><div><div class="num" data-count="206">206</div><div class="lbl">dias letivos · demo MG 2027</div></div></div>
       <div class="fcard fc-next"><div class="lbl">Próxima aula · qua, 08:40</div><b>6º A · Matemática</b><span class="code">EF06MA03</span> <span style="color:var(--muted)">problemas com naturais</span><div class="bar2"><i></i></div></div>
       <div class="fcard fc-toast">✓ Grade montada sem choque de horário</div>
 
@@ -105,14 +104,14 @@
     <span class="eyebrow2">Por que agora</span>
     <h2 class="h2">Quase metade dos professores das redes estaduais <em>é temporária.</em></h2>
     <p>Contrato novo costuma trazer escola, turmas e grade novas. A BNCC diz o que ensinar, mas não diz em que bimestre, em quantas aulas nem em que dia. O ProfSimple preenche esse vão.</p>
-    <a class="btn btn-giz btn-lg" href="app.html#/onboarding" data-magnetic>Montar meu ano <span class="arr">→</span></a>
-    <div class="src">Fontes: MEC, Censo Escolar 2025 (2,4 milhões de professores; 49,3% de temporários nas redes estaduais); MEC, indicador de adequação da formação docente (33,3%); OCDE, TALIS 2024 (56% usam IA; média OCDE 36%).</div>
+    <a class="btn btn-giz btn-lg" href="app.html#/comecar" data-magnetic>Montar meu ano <span class="arr">→</span></a>
+    <div class="src">Fontes: Inep, Censo Escolar 2025, Sinopse Estatística, tabelas 2.2 e 2.6 (2.407.049 docentes; nas redes estaduais, 333.470 temporários e 333.337 concursados); MEC, Guia do programa Mais Professores, p. 8, com dados do Inep de 2024 (cerca de 33%); OCDE, TALIS 2024, professores dos anos finais (56% usam IA; média OCDE: 36%).</div>
   </div>
   <div class="bstats">
     <div data-reveal style="--d:.05s"><div class="bstat"><b><span data-count="2.4" data-dec="1">2,4</span> mi</b><span>professores na educação básica (Censo Escolar 2025)</span><div class="mini-bar"><i style="--w:100%"></i></div></div></div>
-    <div data-reveal style="--d:.15s"><div class="bstat"><b><span data-count="49.3" data-dec="1">49,3</span>%</b><span>de temporários nas redes estaduais</span><div class="mini-bar"><i style="--w:49.3%"></i></div></div></div>
-    <div data-reveal style="--d:.25s"><div class="bstat"><b><span data-count="33.3" data-dec="1">33,3</span>%</b><span>das docências sem professor com formação na área</span><div class="mini-bar"><i style="--w:33.3%"></i></div></div></div>
-    <div data-reveal style="--d:.35s"><div class="bstat"><b><span data-count="56">56</span>%</b><span>dos professores no Brasil já usam IA no trabalho (TALIS 2024)</span><div class="mini-bar"><i style="--w:56%"></i></div></div></div>
+    <div data-reveal style="--d:.15s"><div class="bstat"><b><span data-count="333">333</span> mil</b><span>professores com contrato temporário nas redes estaduais: já são mais que os concursados</span><div class="mini-bar"><i style="--w:50%"></i></div></div></div>
+    <div data-reveal style="--d:.25s"><div class="bstat"><b>1 em 3</b><span>docências da educação básica sem professor com formação adequada à área</span><div class="mini-bar"><i style="--w:33%"></i></div></div></div>
+    <div data-reveal style="--d:.35s"><div class="bstat"><b><span data-count="56">56</span>%</b><span>dos professores dos anos finais no Brasil já usam IA no trabalho (OCDE, TALIS 2024)</span><div class="mini-bar"><i style="--w:56%"></i></div></div></div>
   </div>
 </div></section>
 
@@ -124,9 +123,9 @@
       <h2 class="h2">Tudo que o seu ano precisa, <em>num lugar só.</em></h2>
       <ol class="chapters" id="chapters">
         <li class="chap on" data-i="0"><span class="n">1</span><h3>Grade horária</h3><p>Montada a partir das suas turmas e das aulas por semana. Duas aulas da mesma turma no dia viram aula dupla. Editável com um clique.</p><span class="track"><i></i></span></li>
-        <li class="chap" data-i="1"><span class="n">2</span><h3>Planejamento anual</h3><p>As habilidades da BNCC distribuídas por bimestre, na proporção das aulas de cada período. Mova, adicione ou remova quando quiser.</p><span class="track"><i></i></span></li>
-        <li class="chap" data-i="2"><span class="n">3</span><h3>Plano de aula</h3><p>Cada aula já vem com a habilidade sugerida. Gere o rascunho com o tempo de cada etapa, ajuste e marque como dada.</p><span class="track"><i></i></span></li>
-        <li class="chap" data-i="3"><span class="n">4</span><h3>Calendário letivo</h3><p>Feriados nacionais, recesso e eventos. O contador mostra se o ano fecha os 200 dias letivos exigidos pela LDB.</p><span class="track"><i></i></span></li>
+        <li class="chap" data-i="1"><span class="n">2</span><h3>Planejamento anual</h3><p>Uma distribuição inicial das habilidades da BNCC por bimestre, na proporção das suas aulas (no Médio, também por série; na Infantil, os 5 campos em todos os bimestres). Você ajusta à ordem da sua rede.</p><span class="track"><i></i></span></li>
+        <li class="chap" data-i="2"><span class="n">3</span><h3>Plano de aula</h3><p>Cada aula já vem com a habilidade sugerida. Gere o rascunho, ajuste e marque como dada. Na Infantil, o rascunho é uma proposta de experiência, com o que observar e registrar.</p><span class="track"><i></i></span></li>
+        <li class="chap" data-i="3"><span class="n">4</span><h3>Calendário letivo</h3><p>Feriados nacionais e do seu estado, recesso e eventos. O contador mostra se o ano fecha os 200 dias letivos exigidos pela LDB.</p><span class="track"><i></i></span></li>
       </ol>
     </div>
     <div class="device" data-reveal="zoom">
@@ -162,10 +161,10 @@
       </div>
 
       <div class="screen" data-s="3">
-        <div class="scr-h"><b>Calendário letivo 2027</b><span class="pill">SP · rede estadual</span></div>
+        <div class="scr-h"><b>Calendário letivo 2027</b><span class="pill">Exemplo · MG · rede estadual</span></div>
         <div class="sc" id="showCal"></div>
         <div class="legend"><span><i style="background:#cfe8de"></i>dia letivo</span><span><i style="background:#f8cdbf"></i>feriado ou ponto facultativo</span></div>
-        <div class="sc-count"><b data-count="206">206</b><span>dias letivos no ano da demonstração.<br>O mínimo da LDB é 200. ✓</span></div>
+        <div class="sc-count"><b data-count="206">206</b><span>dias letivos no calendário de exemplo de Minas Gerais, com os feriados nacionais e o recesso de julho já descontados (MG não tem feriado estadual em dia útil em 2027). O mínimo da LDB é 200. O ProfSimple já desconta os feriados do seu estado; os da sua cidade você adiciona.</span></div>
       </div>
     </div>
   </div></div>
@@ -174,7 +173,7 @@
 <!-- CHAT DO ONBOARDING -->
 <section class="sec chat-sec" id="onboarding"><div class="wrap">
   <div>
-    <span class="eyebrow2" data-reveal>Onboarding</span>
+    <span class="eyebrow2" data-reveal>Perguntas iniciais</span>
     <h2 class="h2" data-reveal style="--d:.08s">15 perguntas. <em>Uns 4 minutos.</em></h2>
     <p class="lead3" data-reveal style="--d:.16s">A Sofia pergunta só o que importa para montar o seu ano. No fim, grade, calendário e planejamento aparecem prontos para ajustar.</p>
     <div class="qlist">
@@ -228,9 +227,9 @@
 <!-- NÚMEROS -->
 <section style="padding:0 0 110px"><div class="wrap">
   <div class="nums" data-reveal>
-    <div><b data-count="1580">1.580</b><span>habilidades e objetivos da BNCC, da Educação Infantil ao Ensino Médio</span></div>
+    <div><b data-count="1580">1.580</b><span>habilidades e objetivos de aprendizagem e desenvolvimento da BNCC, da Educação Infantil ao Ensino Médio</span></div>
     <div><b data-count="15">15</b><span>perguntas para montar o ano inteiro</span></div>
-    <div><b data-count="200">200</b><span>dias letivos mínimos da LDB, conferidos automaticamente</span></div>
+    <div><b data-count="200">200</b><span>dias letivos mínimos da LDB: o ProfSimple estima os seus</span></div>
     <div><b>1 clique</b><span>para o rascunho do plano de aula</span></div>
   </div>
 </div></section>
@@ -240,31 +239,31 @@
   <div class="center">
     <span class="eyebrow2" data-reveal>Preços</span>
     <h2 class="h2" data-reveal style="--d:.08s">Comece grátis. <em>Assine quando fizer sentido.</em></h2>
-    <p class="lead3" data-reveal style="--d:.16s">Preço de lançamento para o ano letivo 2027.</p>
+    <p class="lead3" data-reveal style="--d:.16s">Preços para o ano letivo 2027.</p>
     <div class="toggle2" id="billing" data-reveal style="--d:.2s"><span class="knob"></span><button class="on" data-b="m">Mensal</button><button data-b="a">Anual <span class="save">-33%</span></button></div>
   </div>
   <div class="prices2">
     <div class="pr-wrap" data-reveal style="--d:.05s"><div class="pr">
       <h3>Grátis</h3><p class="d">Para organizar o ano e conhecer o ProfSimple.</p>
       <div class="price"><b>R$ 0</b></div><div class="alt2"></div>
-      <ul><li>Onboarding e grade horária</li><li>Calendário letivo</li><li>Planejamento anual de 1 turma</li><li>10 planos de aula por mês</li><li class="no">Exportar em PDF</li><li class="no">Copiar entre turmas</li></ul>
-      <a class="btn btn-ghost btn-lg" href="app.html#/onboarding">Começar grátis</a>
+      <ul><li>Ano montado com a Sofia e grade horária</li><li>Calendário letivo</li><li>Planejamento anual de 1 turma</li><li>10 planos de aula por mês</li><li>Grade horária em PDF</li><li class="no">Planejamento em PDF</li><li class="no">Copiar entre turmas</li></ul>
+      <a class="btn btn-ghost btn-lg" href="app.html#/comecar">Começar grátis</a>
     </div></div>
     <div class="pr-wrap" data-reveal style="--d:.15s"><div class="pr hot">
       <span class="tag2">RECOMENDADO</span>
       <h3>Pro</h3><p class="d">Para quem quer o ano inteiro planejado, em todas as turmas.</p>
       <div class="price"><b id="proPrice">R$ 14,90</b><small>/mês</small></div><div class="alt2" id="proAlt">ou R$ 119/ano (R$ 9,92/mês)</div>
-      <ul><li>Turmas e redes ilimitadas</li><li>Planos de aula ilimitados</li><li>Rascunhos da semana em 1 clique</li><li>Exportar em PDF para a coordenação</li><li>Copiar planos entre turmas</li><li>Assistente com IA assim que lançar</li></ul>
-      <a class="btn btn-giz btn-lg" href="app.html#/onboarding" data-magnetic>Assinar o Pro <span class="arr">→</span></a>
+      <ul><li>Turmas e redes ilimitadas</li><li>Planos de aula ilimitados</li><li>Rascunhos da semana em 1 clique</li><li>Exportar em PDF o planejamento e a grade para a coordenação</li><li>Copiar planos entre turmas</li></ul>
+      <a class="btn btn-giz btn-lg" href="app.html#/assinar" data-magnetic>Assinar o Pro <span class="arr">→</span></a>
     </div></div>
     <div class="pr-wrap" data-reveal style="--d:.25s"><div class="pr">
       <h3>Escolas e redes</h3><p class="d">Para coordenações que acompanham planejamentos.</p>
       <div class="price"><b style="font-size:34px">Sob consulta</b></div><div class="alt2"></div>
       <ul><li>Tudo do Pro para cada professor</li><li>Painel da coordenação</li><li>Modelo de documento da rede</li><li>Currículo da rede além da BNCC</li><li>Formação para professores iniciantes</li></ul>
-      <a class="btn btn-ghost btn-lg" href="#faq">Falar com a gente</a>
+      <a class="btn btn-ghost btn-lg" href="#faq" data-contato>Falar com a gente</a>
     </div></div>
   </div>
-  <p class="note2">Cancele quando quiser. 7 dias para pedir reembolso, sem perguntas.</p>
+  <p class="note2">Cancele quando quiser. 7 dias para pedir reembolso, sem perguntas. <a href="reembolso.html" data-legal>Como funciona</a></p>
 </div></section>
 
 <!-- FAQ -->
@@ -275,12 +274,12 @@
   </div>
   <div class="faq2" data-reveal style="--d:.12s">
     <div class="qa open"><button aria-expanded="true">O MEC não divulga o conteúdo todo ano? Por que preciso do ProfSimple?<span class="pm"></span></button><div class="ans"><div><p>A BNCC define o que os estudantes devem aprender em cada etapa, mas não diz em que bimestre, em quantas aulas ou em que dia cada habilidade entra. Também não monta sua grade nem conta seus dias letivos. O ProfSimple transforma a BNCC no seu calendário real.</p></div></div></div>
-    <div class="qa"><button aria-expanded="false">Funciona com o currículo do meu estado ou município?<span class="pm"></span></button><div class="ans"><div><p>Os currículos estaduais e municipais são construídos a partir da BNCC, então os códigos de habilidade são a base comum. No MVP, usamos a BNCC; você pode adicionar, mover e remover habilidades. Currículos das redes estão no plano para escolas e redes.</p></div></div></div>
-    <div class="qa"><button aria-expanded="false">Serve para Educação Infantil e Ensino Médio?<span class="pm"></span></button><div class="ans"><div><p>Sim. Na Educação Infantil usamos os objetivos de aprendizagem por campo de experiência e grupo etário. No Ensino Médio, as habilidades da área do seu componente.</p></div></div></div>
+    <div class="qa"><button aria-expanded="false">Funciona com o currículo do meu estado ou município?<span class="pm"></span></button><div class="ans"><div><p>Os currículos estaduais e municipais são construídos a partir da BNCC, então os códigos de habilidade são a base comum. Por enquanto, usamos a BNCC; você pode adicionar, mover e remover habilidades. Currículos das redes estão no plano para escolas e redes. A ordem e a divisão por bimestre do currículo da sua rede podem ser diferentes da sugestão do app; nesse caso, siga a da sua rede.</p></div></div></div>
+    <div class="qa"><button aria-expanded="false">Serve para Educação Infantil e Ensino Médio?<span class="pm"></span></button><div class="ans"><div><p><b>Sim, para as três etapas, cada uma do seu jeito.</b></p><ul><li><b>Educação Infantil:</b> você planeja <b>propostas de experiência</b>, não aulas. Elas trazem os objetivos de aprendizagem e desenvolvimento da BNCC por campo de experiência e grupo etário (bebês, crianças bem pequenas e crianças pequenas), com rotina, espaço e materiais e o que observar e registrar. Não há nota nem pergunta de saída: na Infantil, a avaliação é acompanhar e registrar o desenvolvimento, sem classificar a criança.</li><li><b>Ensino Fundamental:</b> as habilidades do seu ano e do seu componente, distribuídas por bimestre.</li><li><b>Ensino Médio:</b> a BNCC organiza as habilidades por área e não diz em que série cada uma entra. O ProfSimple sugere as habilidades que combinam com o seu componente (por exemplo, Física, Química ou Biologia) e as divide entre a 1ª, a 2ª e a 3ª série, sem repetir. É uma sugestão: ajuste ao currículo da sua rede.</li></ul><p>Itinerários formativos e componentes criados pela sua rede (como Projeto de Vida) ainda não estão no ProfSimple.</p></div></div></div>
     <div class="qa"><button aria-expanded="false">Preciso instalar alguma coisa?<span class="pm"></span></button><div class="ans"><div><p>Não. Funciona no navegador do computador ou do celular.</p></div></div></div>
     <div class="qa"><button aria-expanded="false">Vocês coletam dados dos meus alunos?<span class="pm"></span></button><div class="ans"><div><p>Não. O ProfSimple organiza o seu planejamento. Não pedimos nome, nota ou frequência de estudantes.</p></div></div></div>
-    <div class="qa"><button aria-expanded="false">Dou aula em duas redes. Consigo juntar tudo?<span class="pm"></span></button><div class="ans"><div><p>Sim. Marque as duas redes no onboarding e cadastre todas as turmas. A grade junta os turnos e avisa se as aulas não cabem.</p></div></div></div>
-    <div class="qa"><button aria-expanded="false">Quem é a Sofia?<span class="pm"></span></button><div class="ans"><div><p>É a coruja professora do ProfSimple. Ela conduz o onboarding, monta o seu ano e dá dicas no painel. Por enquanto, as sugestões seguem regras fixas a partir da BNCC; o assistente com IA vem depois.</p></div></div></div>
+    <div class="qa"><button aria-expanded="false">Dou aula em duas redes. Consigo juntar tudo?<span class="pm"></span></button><div class="ans"><div><p>Sim. Marque as duas redes nas perguntas iniciais e cadastre todas as turmas. A grade junta os turnos e avisa se as aulas não cabem.</p></div></div></div>
+    <div class="qa"><button aria-expanded="false">Quem é a Sofia?<span class="pm"></span></button><div class="ans"><div><p>É a professora do ProfSimple que vai te auxiliar em cada etapa: ela monta o seu ano com você e dá dicas no painel. As sugestões seguem regras fixas a partir da BNCC, e você revisa e ajusta tudo.</p></div></div></div>
   </div>
 </div></section>
 
@@ -292,7 +291,7 @@
       <h2 class="h2" data-reveal>Seu ano pronto <em>antes do primeiro sinal.</em></h2>
       <p data-reveal style="--d:.1s">Comece grátis. Em uns 4 minutos a Sofia monta sua grade, seu calendário e seu planejamento com a BNCC.</p>
       <div class="ctas" data-reveal style="--d:.2s">
-        <a class="btn btn-giz btn-xl" href="app.html#/onboarding" data-magnetic>Organizar meu ano grátis <span class="arr">→</span></a>
+        <a class="btn btn-giz btn-xl" href="app.html#/comecar" data-magnetic>Organizar meu ano grátis <span class="arr">→</span></a>
         <a class="btn btn-ghost2 btn-xl" href="app.html#/demo" data-magnetic>Ver demonstração</a>
       </div>
     </div>
@@ -309,13 +308,15 @@
     <div class="brand"><a class="logo" href="#topo"><span class="logo-owl" data-owl aria-hidden="true"></span><span>Prof<b>Simple</b></span></a><p>Grade horária, calendário letivo, planejamento por bimestre e planos de aula alinhados à BNCC.</p></div>
     <div><h4>Produto</h4><a href="#produto">Grade horária</a><a href="#produto">Planejamento anual</a><a href="#produto">Plano de aula</a><a href="#produto">Calendário letivo</a></div>
     <div><h4>Recursos</h4><a href="#faq">Dúvidas</a><a href="#como">Como funciona</a><a href="app.html#/demo">Demonstração</a></div>
-    <div><h4>Empresa</h4><a href="#">Sobre</a><a href="#">Contato</a><a href="#">Termos de uso</a><a href="#">Privacidade</a></div>
+    <div><h4>Empresa</h4><a href="#faq" data-contato>Contato</a><a href="termos.html" data-legal>Termos de uso</a><a href="privacidade.html" data-legal>Privacidade</a><a href="reembolso.html" data-legal>Cancelamento e reembolso</a></div>
   </div>
-  <div class="legal"><span>© 2026 ProfSimple · Protótipo para apresentação.</span><span>Habilidades: Base Nacional Comum Curricular (MEC). Dados estruturados: <a href="https://github.com/bncc-dev/bncc-dados" target="_blank" rel="noopener">bncc.dev</a> (CC BY 4.0).</span></div>
+  <div class="legal"><span>© 2026 ProfSimple</span><span>Habilidades: Base Nacional Comum Curricular (MEC). Dados estruturados: <a href="https://github.com/bncc-dev/bncc-dados" target="_blank" rel="noopener">bncc.dev</a> (CC BY 4.0).</span></div>
 </div></footer>
 
-<script src="assets/js/sofia-rig.js?v=10"></script>
+<script src="assets/js/sofia-rig.js?v=11"></script>
 <script src="assets/js/owl.js?v=15"></script>
-<script src="assets/js/site.js?v=13"></script>
+<script src="assets/js/config.js?v=7"></script>
+<script src="assets/js/metricas.js?v=1"></script>
+<script src="assets/js/site.js?v=17"></script>
 </body>
 </html>

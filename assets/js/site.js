@@ -237,7 +237,7 @@
     { q: 7, bot: 'E quais componentes você ensina?', opts: ['Matemática', 'Ciências', 'Língua Portuguesa', 'Geografia'], pick: [0, 1], me: 'Matemática e Ciências' },
     { q: 12, bot: 'Como sua escola divide o ano letivo?', opts: ['Bimestres', 'Trimestres', 'Semestres'], pick: [0], me: 'Bimestres' },
   ];
-  const DONE = ['18 aulas por semana em 3 turmas', '206 dias letivos contados', '121 habilidades em 4 bimestres', 'Habilidade sugerida em cada aula'];
+  const DONE = ['18 aulas por semana em 3 turmas', '206 dias letivos contados', '87 habilidades em 4 bimestres', 'Habilidade sugerida em cada aula'];
   let chatVisible = false;
   const setStep = (n) => { stepEl.textContent = n ? `Pergunta ${n} de 15` : 'Começando…'; prog.style.width = `${(n / 15) * 100}%`; };
   const add = (html, cls) => {
@@ -330,4 +330,34 @@
   }
   const finalOwl = $('.final-owl');
   if (finalOwl) finalOwl.addEventListener('click', () => { const r = finalOwl.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height * 0.4, 24); });
+})();
+
+/* "Falar com a gente": usa o WhatsApp ou o e-mail de suporte de assets/js/config.js, quando preenchidos.
+   Sem contato configurado, os links continuam levando às Dúvidas. */
+(function () {
+  const c = (window.PS_CONFIG && window.PS_CONFIG.contato) || {};
+  const wa = String(c.whatsapp || '').replace(/\D/g, '');
+  const href = wa ? `https://wa.me/${wa}` : (c.email ? `mailto:${c.email}` : '');
+  if (!href) return;
+  document.querySelectorAll('[data-contato]').forEach((a) => {
+    a.href = href;
+    if (wa) { a.target = '_blank'; a.rel = 'noopener'; }
+  });
+})();
+
+/* Termos, Privacidade e Reembolso: os links só aparecem quando as páginas estão no ar (PS_CONFIG.legal.publicado) */
+(function () {
+  const l = (window.PS_CONFIG && window.PS_CONFIG.legal) || {};
+  if (!l.publicado) document.querySelectorAll('[data-legal]').forEach((a) => a.remove());
+})();
+
+/* métricas sem cookies (assets/js/metricas.js): visita, com a origem do link (utm_source), e cliques para o app */
+(function () {
+  const M = window.PS_METRICAS; if (!M) return;
+  M.track('site_visita', new URLSearchParams(location.search).get('utm_source') || '');
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[href^="app.html#/"]'); if (!a) return;
+    const r = a.getAttribute('href').slice('app.html#/'.length);
+    if (r === 'comecar' || r === 'onboarding') M.track('site_comecar'); else if (r === 'demo') M.track('site_demo'); else if (r === 'assinar') M.track('site_assinar');
+  });
 })();

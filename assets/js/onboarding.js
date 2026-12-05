@@ -15,7 +15,7 @@
   PS.countLetivos = (p) => {
     if (!p.inicio || !p.fim || p.fim < p.inicio) return 0;
     const hol = new Set();
-    for (let y = Number(p.inicio.slice(0, 4)); y <= Number(p.fim.slice(0, 4)); y++) PS.holidays(y).forEach((h) => hol.add(h.date));
+    for (let y = Number(p.inicio.slice(0, 4)); y <= Number(p.fim.slice(0, 4)); y++) PS.holidays(y, p.uf, p.redes).forEach((h) => hol.add(h.date));
     const sab = (p.dias || []).includes(6);
     let n = 0;
     for (let d = p.inicio; d <= p.fim; d = PS.d.add(d, 1)) {
@@ -36,7 +36,7 @@
   const BLOCKS = ['Sobre você', 'O que você ensina', 'Sua rotina', 'Seu ano letivo', 'Seus objetivos'];
   const WHY = [
     ['Por que perguntamos?', 'Seu momento de carreira define quanto o ProfSimple vai te guiar. Rede e estado ajudam a montar o calendário.'],
-    ['De onde vêm as habilidades?', 'Cruzamos suas respostas com as 1.580 habilidades e objetivos de aprendizagem da BNCC.'],
+    ['De onde vêm as habilidades?', 'Cruzamos suas respostas com as 1.580 habilidades e objetivos de aprendizagem e desenvolvimento da BNCC.'],
     ['O que fazemos com isso?', 'Com dias, turnos, turmas e aulas por semana, montamos sua grade horária automaticamente.'],
     ['Por que o calendário?', 'Contamos seus dias letivos (a LDB exige no mínimo 200) e dividimos o ano em períodos.'],
     ['Quase lá!', 'Sua primeira tela vai priorizar o que mais te preocupa agora.'],
@@ -45,6 +45,7 @@
   const opt = (key, val, t, d, on, radio) => `<button type="button" class="opt ${radio ? 'radio' : ''} ${on ? 'on' : ''}" data-ob="${radio ? 'single' : 'multi'}" data-key="${key}" data-val="${esc(val)}"><span class="box"></span><span><div class="opt-t">${t}</div>${d ? `<div class="opt-d">${d}</div>` : ''}</span></button>`;
   const chip = (key, val, t, on) => `<button type="button" class="chipbtn ${on ? 'on' : ''}" data-ob="multi" data-key="${key}" data-val="${esc(val)}">${t}</button>`;
 
+  const soEI = (a) => a.anos.length > 0 && a.anos.every((k) => k.startsWith('EI')); // todas as turmas da Infantil
   function anosDisponiveis(a) { return ETAPAS.filter((e) => a.etapas.includes(e.id)).flatMap((e) => e.anos); }
   function compsDisponiveis(a) {
     const seen = new Map();
@@ -52,6 +53,7 @@
     return [...seen.values()];
   }
   function sanitize(a) {
+    a.entrega = PS.entregas(a); // perfil antigo (texto) vira lista
     const anos = anosDisponiveis(a); a.anos = a.anos.filter((k) => anos.includes(k));
     const comps = compsDisponiveis(a).map((c) => c.id); a.comps = a.comps.filter((c) => comps.includes(c));
     if (a.anos.some((k) => k.startsWith('EI')) && !a.comps.includes('ei:ALL')) a.comps.push('ei:ALL');
@@ -75,7 +77,7 @@
         ['municipal', 'Rede municipal', 'Prefeitura'], ['estadual', 'Rede estadual', 'Secretaria de Educação do estado'], ['federal', 'Rede federal', 'Institutos federais, colégios de aplicação'], ['particular', 'Escola particular', ''], ['naosei', 'Ainda não sei', 'Aguardando atribuição de aulas'],
       ].map(([v, t, d]) => opt('redes', v, t, d, a.redes.includes(v))).join('')}</div>`,
       valid: (a) => a.redes.length > 0 },
-    { b: 0, q: () => 'Em qual estado fica sua escola?', help: 'Usamos para o calendário. Os feriados nacionais já entram automaticamente; os estaduais e municipais você ajusta depois.',
+    { b: 0, q: () => 'Em qual estado fica sua escola?', help: 'Usamos para o calendário. Os feriados nacionais e os do seu estado já entram automaticamente; os da sua cidade você adiciona depois.',
       render: (a) => `<select class="select input-xl" data-ob="select" data-key="uf"><option value="">Selecione o estado</option>${PS.UFS.map((u) => `<option ${a.uf === u ? 'selected' : ''}>${u}</option>`).join('')}</select>`,
       valid: (a) => !!a.uf },
 
@@ -91,9 +93,9 @@
         const groups = { EF: 'Ensino Fundamental', EM: 'Ensino Médio', EI: 'Educação Infantil' };
         return Object.entries(groups).map(([et, nome]) => {
           const list = cs.filter((c) => c.etapa === et); if (!list.length) return '';
-          if (et === 'EI') return `<div class="chipgroup"><h4>${nome}</h4><div class="chips"><span class="chipbtn on">Campos de experiência (todos)</span></div><p class="ob-hint">Na Educação Infantil, a BNCC organiza o trabalho em 5 campos de experiência. Todos entram no seu planejamento.</p></div>`;
+          if (et === 'EI') return `<div class="chipgroup"><h4>${nome}</h4><div class="chips"><span class="chipbtn on">Campos de experiência (todos)</span></div><p class="ob-hint">Na Educação Infantil, a BNCC organiza o trabalho em 5 campos de experiência, e todos entram em todos os bimestres. Em vez de aulas, o ProfSimple sugere propostas de experiência, com observação e registro, sem nota.</p></div>`;
           return `<div class="chipgroup"><h4>${nome}</h4><div class="chips">${list.map((c) => chip('comps', c.id, c.nome, a.comps.includes(c.id))).join('')}</div></div>`;
-        }).join('') + (a.anos.some((k) => k.startsWith('EM')) ? `<div class="callout info"><span>ℹ️</span><span>No Ensino Médio, a BNCC organiza as habilidades por área (ex.: Ciências da Natureza para Física, Química e Biologia). O ProfSimple usa as habilidades da área do seu componente.</span></div>` : '');
+        }).join('') + (a.anos.some((k) => k.startsWith('EM')) ? `<div class="callout info"><span>ℹ️</span><span>No Ensino Médio, a BNCC organiza as habilidades por área e não diz em que série cada uma entra. O ProfSimple sugere as habilidades que combinam com o seu componente e as divide entre a 1ª, a 2ª e a 3ª série, sem repetir. É uma sugestão: ajuste ao currículo da sua rede.</span></div>` : '');
       },
       valid: (a) => a.comps.length > 0 },
 
@@ -110,20 +112,20 @@
           <td class="muted">${Array.from({ length: t.qtd }, (_, i) => PS.turmaNome(k, 'ABCDEFGHIJ'[i])).join(', ')}</td></tr>`;
       }).join('')}</tbody></table>`,
       valid: () => true },
-    { b: 2, q: () => 'Quantas aulas por semana cada turma tem com você?', help: 'Por componente. Coloque 0 se você não dá aquele componente para aquele ano.',
+    { b: 2, q: (a) => (soEI(a) ? 'Quantas propostas por semana você planeja para cada turma?' : 'Quantas aulas por semana cada turma tem com você?'), help: 'Por componente. Coloque 0 se você não dá aquele componente para aquele ano.',
       render: (a) => {
         const rows = [];
         a.anos.forEach((k) => PS.compsForAno(k).filter((c) => a.comps.includes(c.id)).forEach((c) => {
           const key = `${k}|${c.id}`;
           if (a.aulasPorAnoComp[key] === undefined) a.aulasPorAnoComp[key] = PS.DEFAULT_AULAS[c.id] ?? 2;
           const qtd = a.turmasPorAno[k].qtd;
-          rows.push(`<tr><td><b>${PS.anoLabel(k)}</b> <span class="muted">· ${qtd} turma${qtd > 1 ? 's' : ''}</span></td><td>${esc(c.nome)}</td><td><input type="number" min="0" max="15" class="num-in" data-ob="aulas" data-key="${key}" value="${a.aulasPorAnoComp[key]}"></td></tr>`);
+          rows.push(`<tr><td><b>${PS.anoLabel(k)}</b> <span class="muted">· ${qtd} turma${qtd > 1 ? 's' : ''}</span></td><td>${esc(c.nome)}</td><td><input title="${PS.termos(k.slice(0, 2)).porSemana}"  type="number" min="0" max="15" class="num-in" data-ob="aulas" data-key="${key}" value="${a.aulasPorAnoComp[key]}"></td></tr>`);
         }));
-        return `<table class="tbl-ob"><thead><tr><th>Ano</th><th>Componente</th><th>Aulas/semana</th></tr></thead><tbody>${rows.join('')}</tbody></table><div id="ob-cap">${capacity(a)}</div>`;
+        return `<table class="tbl-ob"><thead><tr><th>Ano</th><th>Componente</th><th>${soEI(a) ? 'Propostas/semana' : a.anos.some((k) => k.startsWith('EI')) ? 'Aulas ou propostas/semana' : 'Aulas/semana'}</th></tr></thead><tbody>${rows.join('')}</tbody></table><div id="ob-cap">${capacity(a)}</div>`;
       },
       valid: (a) => Object.entries(a.aulasPorAnoComp).some(([k, v]) => v > 0 && a.anos.includes(k.split('|')[0])) },
-    { b: 2, q: () => 'Quanto tempo dura cada aula?', help: 'Usamos para montar os horários e dividir o tempo do plano de aula.', auto: true,
-      render: (a) => `<div class="opt-grid">${[40, 45, 50, 60].map((m) => opt('duracao', m, `${m} minutos`, '', a.duracao === m, true)).join('')}</div>`,
+    { b: 2, q: (a) => (soEI(a) ? 'Quanto tempo você reserva para cada proposta planejada?' : 'Quanto tempo dura cada aula?'), help: (a) => (soEI(a) ? 'Usamos só para montar a grade. Na Educação Infantil, a proposta segue o interesse das crianças.' : 'Usamos para montar os horários e dividir o tempo do plano de aula.'),
+      render: (a) => `<div class="opt-grid">${[40, 45, 50, 60].map((m) => opt('duracao', m, `${m} minutos`, '', a.duracao === m, true)).join('')}</div>${horariosBox(a)}`,
       valid: (a) => !!a.duracao },
 
     { b: 3, q: () => 'Como sua escola divide o ano letivo?', help: 'Se ainda não souber, escolha bimestres. Dá para mudar depois.', auto: true,
@@ -138,9 +140,9 @@
           <div class="field"><label>Recesso de julho: fim</label><input type="date" class="input" data-ob="date" data-key="recessoFim" value="${a.recessoFim}"></div></div>
         <div id="ob-letivos">${letivosBox(a)}</div>`,
       valid: (a) => a.inicio && a.fim && a.fim > a.inicio },
-    { b: 3, q: () => 'Você precisa entregar seu planejamento para a coordenação?', help: 'Assim te lembramos na hora certa e deixamos o documento pronto para exportar.', auto: true,
-      render: (a) => `<div class="opt-grid">${[['semanal', 'Sim, toda semana'], ['quinzenal', 'Sim, a cada 15 dias'], ['mensal', 'Sim, todo mês'], ['periodo', 'Sim, a cada bimestre ou trimestre'], ['anual', 'Só o planejamento anual'], ['nao', 'Não preciso entregar']].map(([v, t]) => opt('entrega', v, t, '', a.entrega === v, true)).join('')}</div>`,
-      valid: (a) => !!a.entrega },
+    { b: 3, q: () => 'Você precisa entregar seu planejamento para a coordenação?', help: 'Marque todas as entregas que você faz. Assim deixamos pronto o documento de cada uma.',
+      render: (a) => `<div class="opt-grid">${[['semanal', 'Sim, toda semana'], ['quinzenal', 'Sim, a cada 15 dias'], ['mensal', 'Sim, todo mês'], ['periodo', 'Sim, a cada bimestre ou trimestre'], ['anual', 'Sim, o planejamento anual'], ['nao', 'Não preciso entregar']].map(([v, t]) => opt('entrega', v, t, '', a.entrega.includes(v))).join('')}</div>`,
+      valid: (a) => a.entrega.length > 0 },
 
     { b: 4, q: () => 'O que mais te preocupa agora?', help: 'Escolha até 3. Sua primeira tela vai priorizar isso.',
       render: (a) => `<div class="opt-grid">${[
@@ -167,17 +169,46 @@
     if (bad.length) return `<div class="callout"><span>⚠️</span><span>${bad.map((x) => `No turno da ${PS.TURNOS[x.tu].nome.toLowerCase()} cabem ${x.cap} aulas na semana e você informou ${x.n}.`).join(' ')} Ajuste agora ou depois na grade.</span></div>`;
     return `<div class="callout ok"><span>✓</span><span><b>${total} aulas por semana</b> no total. Cabem na sua grade.</span></div>`;
   }
+  /* horário de início e intervalo de cada turno escolhido (padrão já preenchido) */
+  function horPrev(a, tu) {
+    const cfg = PS.TURNOS[tu], f = PS.turnoFaixa(tu, a), h = PS.turnoHorario(tu, a);
+    return `${cfg.n} ${soEI(a) ? 'propostas' : 'aulas'}, das ${PS.hhmm(f.a)} às ${PS.hhmm(f.b)}${h.intervalo ? '' : ', sem intervalo'}`;
+  }
+  function horAvisos(a) {
+    const av = PS.avisosHorario(a, a.turnos);
+    return av.length ? `<div class="callout"><span>⚠️</span><span>${av.map(esc).join(' ')} Confira o horário de início.</span></div>` : '';
+  }
+  function horariosBox(a) {
+    const turnos = Object.keys(PS.TURNOS).filter((t) => a.turnos.includes(t)), aula = soEI(a) ? 'proposta' : 'aula';
+    return `<div class="chipgroup" style="margin-top:22px"><h4>Horário da escola</h4><p class="ob-hint" style="margin:0">Já deixamos um horário comum. Ajuste se o da sua escola for diferente.</p>
+      <div class="hor-list">${turnos.map((tu) => {
+        const h = PS.turnoHorario(tu, a), opts = [...new Set([...PS.INTERVALOS, h.intervalo])].sort((x, y) => x - y);
+        return `<div class="hor-row"><div class="hor-nome"><b>${PS.TURNOS[tu].nome}</b><span class="muted" id="ob-hor-${tu}">${horPrev(a, tu)}</span></div>
+          <label class="hor-f">Primeira ${aula}<input type="time" class="input" data-ob="hor-inicio" data-key="${tu}" value="${h.inicio}" aria-label="Primeira ${aula}, ${PS.TURNOS[tu].nome}"></label>
+          <label class="hor-f">Intervalo<select class="select" data-ob="hor-int" data-key="${tu}" aria-label="Intervalo, ${PS.TURNOS[tu].nome}">${opts.map((m) => `<option value="${m}" ${m === h.intervalo ? 'selected' : ''}>${m ? `${m} min` : 'Sem intervalo'}</option>`).join('')}</select></label></div>`;
+      }).join('')}</div><div id="ob-hor-av">${horAvisos(a)}</div></div>`;
+  }
+  function setHorario(a, tu, campo, val) {
+    if (!PS.TURNOS[tu]) return;
+    const h = PS.turnoHorario(tu, a);
+    if (campo === 'inicio') { if (!PS.HORA.test(val)) return; h.inicio = val; } else h.intervalo = Math.max(0, Math.min(60, Math.round(Number(val) || 0)));
+    if (!a.horarios || typeof a.horarios !== 'object') a.horarios = {};
+    a.horarios[tu] = h;
+    const c = document.getElementById(`ob-hor-${tu}`); if (c) c.innerHTML = horPrev(a, tu);
+    const v = document.getElementById('ob-hor-av'); if (v) v.innerHTML = horAvisos(a);
+  }
   function letivosBox(a) {
     const n = PS.countLetivos(a);
     const ok = n >= 200;
-    return `<div class="callout ${ok ? 'ok' : ''}" style="align-items:center"><div class="counter-big">${n}</div><div><b>dias letivos previstos</b><br>${ok ? 'Acima do mínimo de 200 dias da LDB.' : 'Abaixo dos 200 dias exigidos pela LDB. Confira as datas ou o calendário da sua rede.'} Já descontamos fins de semana, feriados nacionais e o recesso.</div></div>`;
+    return `<div class="callout ${ok ? 'ok' : ''}" style="align-items:center"><div class="counter-big">${n}</div><div><b>dias letivos previstos</b><br>${ok ? 'Estimativa acima do mínimo de 200 dias da LDB. Confira com o calendário oficial da sua rede.' : 'Abaixo dos 200 dias exigidos pela LDB. Confira as datas ou o calendário da sua rede.'} Já descontamos fins de semana, feriados nacionais${PS.temFeriadoUF(a) ? ' e estaduais' : ''} e o recesso.</div></div>`;
   }
 
   /* ---------- controlador ---------- */
   const OB = PS.OB = { step: 0, a: null };
   PS.startOnboarding = (prefill) => {
     OB.step = 0;
-    OB.a = Object.assign({ nome: '', experiencia: '', redes: [], uf: '', etapas: [], anos: [], comps: [], dias: [1, 2, 3, 4, 5], turnos: ['manha'], turmasPorAno: {}, aulasPorAnoComp: {}, duracao: 50, divisao: 'bimestre', entrega: '', desafios: [] }, defaultDates(), prefill || {});
+    window.PS_METRICAS && PS_METRICAS.track('onb_inicio');
+    OB.a = Object.assign({ nome: '', experiencia: '', redes: [], uf: '', etapas: [], anos: [], comps: [], dias: [1, 2, 3, 4, 5], turnos: ['manha'], turmasPorAno: {}, aulasPorAnoComp: {}, duracao: 50, divisao: 'bimestre', entrega: [], desafios: [] }, defaultDates(), prefill || {});
     renderOB();
   };
   function renderOB() {
@@ -202,11 +233,11 @@
         <section class="ob-body" key="${OB.step}">
           <div class="ob-kicker">${BLOCKS[q.b]}</div>
           <h1 class="ob-q">${q.q(a)}</h1>
-          <p class="ob-help">${q.help}</p>
+          <p class="ob-help">${typeof q.help === 'function' ? q.help(OB.a) : q.help}</p>
           <div id="ob-ans">${q.render(a)}</div>
         </section>
         <div class="ob-foot">
-          <span class="ob-hint">${OB.step === 0 ? 'Leva uns 4 minutos. Tudo pode ser editado depois.' : 'Pressione Enter para continuar'}</span>
+          <span class="ob-hint">${OB.step === 0 ? 'Leva uns 4 minutos. Tudo pode ser editado depois.<br>Tem uma cópia de segurança? <button type="button" class="linkbtn" data-restore>Restaurar de um arquivo</button>' : 'Pressione Enter para continuar'}</span>
           <button class="btn btn-primary btn-lg" data-ob="next" ${q.valid(a) ? '' : 'disabled'}>${OB.step === Q.length - 1 ? 'Gerar meu ano letivo ✨' : 'Continuar →'}</button>
         </div>
       </main></div>`;
@@ -236,22 +267,26 @@
   function finish() {
     const p = JSON.parse(JSON.stringify(OB.a));
     p.nome = p.nome.trim();
+    PS.setDemo(false); // o ano montado aqui é do professor, não da demonstração
     const st = PS.buildFromProfile(p);
     PS.save();
     OB.a = null;
     PS.generating(st);
   }
   PS.generating = (st) => {
+    window.PS_METRICAS && PS_METRICAS.track(PS.isDemo() ? 'demo_inicio' : 'onb_fim');
     const C = PS.compute();
     const nAulas = st.atribs.reduce((s, a) => s + PS.gradeCount(st, a.id), 0);
-    const nHabs = st.atribs.reduce((s, a) => s + PS.planFor(a.id).periodos.flat().length, 0);
+    // habilidades diferentes: 6º A e 6º B contam as mesmas uma vez só (03, seção 5)
+    const nHabs = new Set(st.atribs.flatMap((a) => PS.planFor(a.id).periodos.flat())).size;
+    const ei = st.turmas.length > 0 && st.turmas.every((t) => t.etapa === 'EI');
     PS.save();
     const steps = [
       `Criando ${st.turmas.length} turma${st.turmas.length > 1 ? 's' : ''}`,
-      `Montando sua grade: ${nAulas} aulas por semana`,
+      `Montando sua grade: ${nAulas} ${ei ? 'propostas' : 'aulas'} por semana`,
       `Contando ${C.days.length} dias letivos (feriados e recesso descontados)`,
-      `Distribuindo ${nHabs} habilidades da BNCC em ${C.periods.length} ${PS.DIVISOES[st.profile.divisao].nome}s`,
-      `Sugerindo um roteiro para ${C.lessons.length} aulas do ano`,
+      `Distribuindo ${nHabs} ${ei ? 'objetivos' : 'habilidades'} da BNCC em ${C.periods.length} ${PS.DIVISOES[st.profile.divisao].nome}s`,
+      `Sugerindo um roteiro para ${C.lessons.length} ${ei ? 'propostas' : 'aulas'} do ano`,
     ];
     document.getElementById('root').innerHTML = `<div class="gen"><div class="gen-card">
       <div class="gen-head"><div class="gen-owl" data-owl data-owl-pose="think"></div><div class="gen-say" id="genSay">Deixa comigo!</div></div>
@@ -279,6 +314,7 @@
     } else if (act === 'multi' || act === 'multi-num') {
       const v = act === 'multi-num' ? Number(val) : val;
       const arr = a[key]; const i = arr.indexOf(v);
+      if (key === 'entrega' && i < 0) { if (v === 'nao') arr.length = 0; else if (arr.includes('nao')) arr.splice(arr.indexOf('nao'), 1); } // "não preciso" exclui as outras
       if (i >= 0) arr.splice(i, 1); else {
         if (key === 'desafios' && arr.length >= 3) arr.shift();
         arr.push(v);
@@ -295,6 +331,7 @@
     if (act === 'text') a[key] = t.value;
     else if (act === 'aulas') { a.aulasPorAnoComp[key] = Math.max(0, Math.min(15, Number(t.value) || 0)); const c = document.getElementById('ob-cap'); if (c) c.innerHTML = capacity(a); }
     else if (act === 'date') { a[key] = t.value; const c = document.getElementById('ob-letivos'); if (c) c.innerHTML = letivosBox(a); }
+    else if (act === 'hor-inicio') setHorario(a, key, 'inicio', t.value);
     refreshNext();
   });
   document.addEventListener('change', (e) => {
@@ -302,6 +339,8 @@
     const a = OB.a, act = t.dataset.ob, key = t.dataset.key;
     if (act === 'select') { a[key] = t.value; refreshNext(); }
     else if (act === 'turno') { a.turmasPorAno[key].turno = t.value; renderOB(); }
+    else if (act === 'hor-inicio') setHorario(a, key, 'inicio', t.value);
+    else if (act === 'hor-int') setHorario(a, key, 'intervalo', t.value);
   });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' || !OB.a || !document.querySelector('.ob')) return;

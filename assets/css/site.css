@@ -369,6 +369,9 @@ body.site { background: #fbfaf6; overflow-x: hidden; }
 .qa.open .ans { grid-template-rows: 1fr; }
 .qa .ans > div { overflow: hidden; }
 .qa .ans p { margin: 0; padding: 0 24px 22px; color: var(--ink-2); line-height: 1.6; }
+.qa .ans p + p, .qa .ans ul + p { margin-top: -8px; }
+.qa .ans ul { margin: -10px 0 0; padding: 0 24px 18px 44px; color: var(--ink-2); line-height: 1.6; }
+.qa .ans li + li { margin-top: 8px; }
 
 /* ---------- CTA FINAL ---------- */
 .final2 { position: relative; background: var(--ink); color: #fff; overflow: hidden; padding: 110px 0 0; }

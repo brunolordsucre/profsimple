@@ -16,9 +16,7 @@
 <meta name="theme-color" content="#fbfaf6">
 <link rel="icon" type="image/png" href="assets/img/sofia-3d/favicon.png">
 <link rel="apple-touch-icon" href="assets/img/sofia-3d/apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/fonts.css?v=1">
 <link rel="preload" as="image" href="assets/img/sofia-3d/rig/body.png?v=9">
 <style>
   :root { --ink: #142231; --ink-2: #33475b; --muted: #6b7280; --line: #e7e2d7; --lousa: #1d5c4f; --giz: #f4c542; --bg: #fbfaf6; }
@@ -132,7 +130,7 @@
   </div>
 
   <div class="sizes">
-    <div class="mini"><div class="s" data-sofia data-sofia-interactive="false" data-sofia-state="talk"></div><div><h3>Falando</h3><p>Explicando cada pergunta do onboarding.</p></div></div>
+    <div class="mini"><div class="s" data-sofia data-sofia-interactive="false" data-sofia-state="talk"></div><div><h3>Falando</h3><p>Explicando cada pergunta inicial.</p></div></div>
     <div class="mini"><div class="s" data-sofia data-sofia-interactive="false" data-sofia-state="think"></div><div><h3>Pensando</h3><p>Enquanto monta o seu ano letivo.</p></div></div>
     <div class="mini"><div class="s" id="miniCheer" data-sofia data-sofia-interactive="false"></div><div><h3>Comemorando</h3><p>Quando o planejamento fica pronto.</p></div></div>
   </div>
@@ -143,7 +141,7 @@
   </div>
 </div>
 
-<script src="assets/js/sofia-rig.js?v=10"></script>
+<script src="assets/js/sofia-rig.js?v=11"></script>
 <script>
 (function () {
   const s = SofiaRig.mount(document.getElementById('sofia'), { interactive: true });

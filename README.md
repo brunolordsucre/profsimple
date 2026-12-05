@@ -1,6 +1,6 @@
 # ProfSimple · protótipo
 
-Site e app de demonstração do ProfSimple: grade horária, calendário letivo, planejamento por bimestre com a BNCC e planos de aula, com a Sofia, a coruja professora.
+Site e app de demonstração do ProfSimple: grade horária, calendário letivo, planejamento por bimestre com a BNCC e planos de aula, com a Sofia, a coruja do ProfSimple.
 
 - Site: https://brunolordsucre.github.io/profsimple/
 - Demonstração: https://brunolordsucre.github.io/profsimple/app.html#/demo
