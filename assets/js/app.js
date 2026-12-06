@@ -55,6 +55,7 @@
     if (/[?&]assinatura=1\b/.test(location.search)) history.replaceState(null, '', location.pathname + '#/assinatura');
     const hash = location.hash.replace(/^#\/?/, '').split('?')[0];
     if (hash === 'demo') { PS.setDemo(true); PS.buildFromProfile(PS.demoProfile()); PS.state.flags = {}; PS.save(); PS.generating(PS.state); history.replaceState(null, '', '#/gerando'); return; }
+    if (!PS.isDemo() && PS.temVersaoNova()) { PS.renderVersaoNova(); return; } // documento de versão mais nova (proteção de versão)
     if (hash === 'entrar') { PS.setDemo(false); PS.cloud.renderLogin(); return; }
     if (hash === 'assinatura') { PS.setDemo(false); PS.plano.renderRetorno(); return; }
     if (hash === 'assinar') { // botão "Assinar" do site
@@ -74,6 +75,15 @@
     }
     PS.render();
   };
+  /* proteção de versão: o documento guardado (ou o da conta) é de uma versão mais nova do ProfSimple */
+  PS.temVersaoNova = () => { if (PS.versaoNova) return true; try { return PS.docNovo(JSON.parse(localStorage.getItem(PS.KEY))); } catch (e) { return false; } };
+  PS.renderVersaoNova = () => {
+    PS.versaoNova = true; PS.state = null; PS._cache = null;
+    document.getElementById('root').innerHTML = `<div class="auth"><div class="auth-card versao-nova"><a class="logo" href="index.html"><span>Prof<b>Simple</b></span></a>
+      <h1>Atualize a página para ver a versão nova</h1><p>O seu ano letivo foi salvo numa versão mais nova do ProfSimple. Nada foi apagado.</p>
+      <button type="button" class="btn btn-primary" data-versao-nova>Atualizar a página</button></div></div>`;
+  };
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-versao-nova]')) location.reload(); });
   window.addEventListener('hashchange', () => {
     PS.ui.drawer = null; PS.ui.modal = null; PS.ui.sheet = null;
     if (!/^#\/?planejamento\b/.test(location.hash)) PS.ui.planFoco = null; // destaque do "Ver no Planejamento" só vale lá

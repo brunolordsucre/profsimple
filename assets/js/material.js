@@ -21,6 +21,9 @@
   } catch (e) { /* sem localStorage */ }
 
   M.AVISO = 'Material de apoio, conferido por professores. Revise antes da aula: pode haver erros.';
+  /* HoP 05/12: com o material em rascunho (link de teste), o aviso não diz "conferido por professores" */
+  M.AVISO_RASCUNHO = 'Material de apoio. Revise antes da aula: pode haver erros.';
+  const aviso = (mat) => (mat && mat.rascunhoDev ? M.AVISO_RASCUNHO : M.AVISO);
   M.AVISO_ERRO = 'Achou um? Toque em Avisar erro.';
   M.SELO = 'Rascunho · revise antes da aula';
   M.SELO_TESTE = 'Rascunho · ainda não conferido por professor';
@@ -161,7 +164,7 @@
       : gab ? `<div class="mf-gab">${q.aberta ? 'Resposta esperada: ' : ''}${esc(q.resposta)}</div>` : `<div class="mf-linha"></div>${q.aberta ? '<div class="mf-linha"></div>' : ''}`;
     return `<div class="mf-q"><b class="mf-n">${n}.</b><div><p>${esc(q.enunciado)}</p>${extra}${corpo}</div></div>`;
   };
-  const rodape = (mat, f, comAviso) => `<div class="mf-rod">ProfSimple · ${esc(mat.info.code)} · ${esc(f.momento)} · versão ${mat.ficha.versao} · ${PS.d.fmtY(mat.ficha.data)}${comAviso ? ` · ${M.AVISO}${teste(mat)}` : ''}</div>`; // o selo de teste só no gabarito: a folha dos estudantes sai limpa
+  const rodape = (mat, f, comAviso) => `<div class="mf-rod">ProfSimple · ${esc(mat.info.code)} · ${esc(f.momento)} · versão ${mat.ficha.versao} · ${PS.d.fmtY(mat.ficha.data)}${comAviso ? ` · ${aviso(mat)}${teste(mat)}` : ''}</div>`; // o selo de teste só no gabarito: a folha dos estudantes sai limpa
   M.folhaHTML = (mat, f) => {
     let n = 0;
     return `<div class="mfolha"><div class="mf-cab"><span>Nome: ______________________________</span><span>Turma: ________</span><span>Data: ____/____</span></div>
@@ -200,7 +203,7 @@
       <div class="mat-m muted">${esc(mat.ref)}</div>
       <div class="mat-acts"><button type="button" class="btn btn-primary btn-sm" data-mat="apresentar">▶ Apresentar</button><button type="button" class="btn btn-light btn-sm" data-mat="folha">Folha de atividades</button></div>
       <div class="mat-print">Imprimir: <button type="button" class="linkbtn" data-mat="imprimir-slides">slides</button> · <button type="button" class="linkbtn" data-mat="imprimir-folha">folha com gabarito</button></div>
-      <p class="mat-aviso">${M.AVISO}${erro ? ` ${M.AVISO_ERRO}` : ''}</p>
+      <p class="mat-aviso">${aviso(mat)}${erro ? ` ${M.AVISO_ERRO}` : ''}</p>
       <div class="mat-v">Versão ${f.versao} · ${PS.d.fmtY(f.data)}${erro ? ` · <a href="${esc(erro)}" target="_blank" rel="noopener" data-mat-erro>Avisar erro</a>` : ''}</div>
       <details class="mat-sobre"><summary>Sobre este material</summary>
         <p><b>Autor:</b> ${esc(f.autor)}</p>
@@ -258,7 +261,7 @@
     const s = show.mat.telas[show.i], b = show.box;
     b.querySelector('.ms-quadro').innerHTML = M.telaHTML(s);
     b.querySelector('.ms-cont').textContent = `${show.i + 1}/${n}`;
-    const notas = s.notas || (s.tipo === 'capa' ? `${M.SELO}. ${M.AVISO}` : s.tipo === 'saida' ? 'Peça a cada estudante que responda no caderno ou num papel. Use as respostas para começar a próxima aula.' : '');
+    const notas = s.notas || (s.tipo === 'capa' ? `${M.SELO}. ${aviso(show.mat)}` : s.tipo === 'saida' ? 'Peça a cada estudante que responda no caderno ou num papel. Use as respostas para começar a próxima aula.' : '');
     const nb = b.querySelector('.ms-notas'); nb.innerHTML = `<b>Para o professor:</b> ${esc(notas || 'sem notas nesta tela.')}`; nb.hidden = !show.notas;
     b.querySelector('[data-ms="ant"]').disabled = show.i === 0; b.querySelector('[data-ms="prox"]').disabled = show.i === n - 1;
   };
@@ -295,7 +298,7 @@
   M.docSlides = (mat, porPagina = 1) => {
     const pag = [];
     for (let i = 0; i < mat.telas.length; i += porPagina) pag.push(mat.telas.slice(i, i + porPagina));
-    const rod = `<div class="mp-rod">ProfSimple · ${esc(mat.ref)} · versão ${mat.ficha.versao} · ${PS.d.fmtY(mat.ficha.data)} · ${M.AVISO}${teste(mat)}</div>`;
+    const rod = `<div class="mp-rod">ProfSimple · ${esc(mat.ref)} · versão ${mat.ficha.versao} · ${PS.d.fmtY(mat.ficha.data)} · ${aviso(mat)}${teste(mat)}</div>`;
     return `<style>@page { size: A4 ${porPagina === 1 ? 'landscape' : 'portrait'}; margin: 8mm; }</style>` + pag.map((g, n) => `<div class="mp-pag mp-${porPagina} ${n ? 'pbreak' : ''}">
       ${g.map((s) => `<div class="mp-slide"><div class="mp-moldura"><div class="mp-quadro">${M.telaHTML(s)}</div></div>${s.notas ? `<div class="mp-notas"><b>Para o professor:</b> ${esc(s.notas)}</div>` : ''}</div>`).join('')}${rod}</div>`).join('');
   };

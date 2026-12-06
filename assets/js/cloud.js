@@ -176,6 +176,7 @@
     const uid = Cloud.user.id, meta = readMeta();
     const { data: remote, error } = await Cloud.sb.from('teacher_state').select('state, rev, updated_at').eq('user_id', uid).maybeSingle();
     if (error) throw error;
+    if (remote && PS.docNovo(remote.state)) { Cloud.versaoNova = true; PS.renderVersaoNova(); return; } // versão mais nova na conta: não baixa nem envia
     let localJson = lsGet(PS.KEY), local = parse(localJson);
     if (local && local.profile.demo) { local = null; localJson = null; } // demonstração antiga não vai para a conta
     if (local && meta.uid && meta.uid !== uid) { lsSet(PS.KEY, null); lsSet(K.backup, null); local = null; localJson = null; } // cópia de outra conta
@@ -217,7 +218,7 @@
   }
 
   async function push(opts = {}) {
-    if (!Cloud.user || !Cloud.sb || Cloud.status === 'conflict') return;
+    if (!Cloud.user || !Cloud.sb || Cloud.status === 'conflict' || Cloud.versaoNova || PS.versaoNova) return;
     if (pushing) { again = true; return; }
     const json = lsGet(PS.KEY), state = parse(json);
     if (!state || state.profile.demo) return;

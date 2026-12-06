@@ -421,7 +421,7 @@ section[id], div[id] { scroll-margin-top: 70px; }
 .cellx { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .final-owl { cursor: pointer; }
 
-.steps2 > div[data-reveal], .personas2 > div[data-reveal] { display: flex; }
+.steps2 > div[data-reveal], .personas2 > div[data-reveal], .dores > div[data-reveal] { display: flex; }
 .step2, .pcard { flex: 1; }
 
 .foot2 .brand .logo { display: inline-flex; padding: 0; }
@@ -494,3 +494,23 @@ main, .foot2 { overflow-x: clip; }
 .pr-assinar { display: block; text-align: center; margin-top: 10px; font-size: 14px; font-weight: 700; color: var(--ink-2, #3b4a54); }
 .bstats > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 @media (max-width: 880px) { .prices2.dois { grid-template-columns: 1fr; } }
+
+/* As 4 dores (home nova, Growth 08, versão a): a avaliação primeiro */
+.dores { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; margin-top: 44px; }
+.dor { flex: 1; background: #fff; border: 1px solid var(--line); border-radius: 22px; padding: 28px; }
+.dor1 { border-color: #f1b9a8; box-shadow: 0 18px 40px rgba(232,102,74,.10); }
+.dor-n { display: inline-block; font-size: 12.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #b24527; background: #fbe1da; border-radius: 999px; padding: 4px 12px; margin-bottom: 14px; }
+.dor h3 { margin: 0 0 10px; font-size: 21px; line-height: 1.25; }
+.dor p { margin: 0; color: var(--muted); font-size: 15.5px; line-height: 1.6; }
+@media (max-width: 350px) { .h-title { font-size: 36px; } } /* "avalie suas aulas" numa linha só até 320 px */
+@media (max-width: 760px) { .dores { grid-template-columns: 1fr; gap: 14px; margin-top: 30px; } .dor { padding: 22px; } .dor h3 { font-size: 19px; } }
+.nav-cta .cta-curto { display: none; }
+@media (max-width: 420px) { /* botão do topo sem rolagem para o lado de 320 a 414 px */
+  .nav .wrap { gap: 12px; }
+  .nav .right { gap: 4px; }
+  .nav .login { padding: 0 4px; }
+  .nav-cta { padding: 0 14px; }
+  .nav-cta .cta-longo { display: none; }
+  .nav-cta .cta-curto { display: inline; }
+}
+#dores .h2 { text-wrap: balance; }

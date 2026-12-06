@@ -328,8 +328,15 @@ PS.isDemo = () => tabFlag.get();
 PS.setDemo = (on) => tabFlag.set(on);
 PS.storeKey = () => (PS.isDemo() ? PS.DEMO_KEY : PS.KEY);
 PS.state = null;
+/* Proteção de versão (HoP 3e2b676a, desenho 18, risco 1): um documento de uma versão mais nova do que este app conhece
+   (ex.: v: 2, depois da S1) não é aberto, nem salvo por cima. Um site antigo guardado no aparelho mostra "Atualize a página"
+   e não apaga nada: PS.save não grava enquanto PS.versaoNova estiver ligado. A importação de cópia já recusava (validateState). */
+PS.VERSAO_DOC = 1;
+PS.docNovo = (s) => !!s && typeof s === 'object' && typeof s.v === 'number' && s.v > PS.VERSAO_DOC;
+PS.versaoNova = false;
 PS.load = () => {
   try { PS.state = JSON.parse(localStorage.getItem(PS.storeKey())) || null; } catch { PS.state = null; }
+  if (PS.docNovo(PS.state)) { PS.versaoNova = true; PS.state = null; PS._cache = null; return null; }
   if (PS.state && !PS.state.profile) PS.state = null;
   if (PS.state) { PS.bindAulas(PS.state); PS.state.profile.entrega = PS.entregas(PS.state.profile); }
   PS._cache = null;
@@ -337,6 +344,7 @@ PS.load = () => {
 };
 PS.onSaved = null; // a nuvem (cloud.js) se pendura aqui
 PS.save = () => {
+  if (PS.versaoNova && !PS.isDemo()) return; // documento de versão mais nova: não grava por cima
   const json = JSON.stringify(PS.state);
   localStorage.setItem(PS.storeKey(), json); PS._cache = null;
   if (!PS.isDemo() && PS.onSaved) PS.onSaved(json);

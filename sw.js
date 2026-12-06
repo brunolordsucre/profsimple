@@ -5,7 +5,7 @@
    - Nada de outros domínios (Supabase, pagamento, métricas) passa por aqui.
    Para trocar tudo de uma vez, mude VERSAO. */
 'use strict';
-const VERSAO = 'ps-v4'; // v4: deploy de 05/12 (aulas já preenchidas, teste de 7 dias, material da aula). v3: deploy de 04/12 (C1, B3, M9 e B1). v2: lote do Mateus e itens 1 a 4
+const VERSAO = 'ps-v5'; // v5: deploy de 06/12 (home a, selo do material, proteção de versão, ajustes do HoP). v4: deploy de 05/12 (aulas já preenchidas, teste de 7 dias, material da aula). v3: deploy de 04/12 (C1, B3, M9 e B1). v2: lote do Mateus e itens 1 a 4
 const BASE = new URL('./', self.location).href;
 const EXTRAS = ['app.html', 'manifest.webmanifest', 'assets/data/bncc.json', 'assets/img/sofia-3d/head.png?v=1',
   'assets/img/app/icon-192.png', 'assets/img/app/icon-512.png', 'assets/vendor/supabase-js-2.120.0.min.js'];

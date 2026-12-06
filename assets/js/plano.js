@@ -71,7 +71,8 @@
     geral: ['Assine o ProfSimple', () => `Para ter o ano inteiro organizado, em todas as turmas.${P.emTeste() ? ` Você está no teste, com tudo liberado: ${P.faltam() === 1 ? 'hoje é o último dia' : `faltam ${P.faltam()} dias`}.` : ''}`],
     continuar: ['Continuar para o pagamento', () => 'Pronto, você entrou. Escolha o plano para ir ao pagamento.'],
   };
-  const BENEFICIOS = ['Ano montado com a Sofia em 15 perguntas', 'Grade horária e calendário letivo, com os feriados nacionais e do seu estado', 'Planejamento anual de todas as turmas e redes', 'Rascunho do plano em todas as aulas, para você revisar', 'Folha de chamada para imprimir, sem nomes de alunos, e diário do conteúdo dado', 'Planejamento e grade em PDF para a coordenação', 'Copiar planos entre turmas'];
+  /* a mesma lista do cartão de preço do site (Growth 08, versão a; "em cada aula": a regra tem exceção nos "Outros" sem conteúdo) */
+  const BENEFICIOS = ['<b>Avaliar:</b> sugestão de avaliação em cada aula e, no Fundamental e no Médio, pergunta de saída', '<b>Planejar:</b> grade, calendário letivo e planejamento anual pela BNCC, em todas as turmas e redes', '<b>Criar as aulas:</b> rascunho do plano em cada aula, para você revisar', '<b>Chamada:</b> folha de chamada para imprimir, sem nomes de alunos, e diário do conteúdo dado', 'Planejamento e grade em PDF para a coordenação', 'Copiar planos entre turmas'];
 
   P.contatoHTML = () => {
     const c = CFG.contato || {}, out = [];
