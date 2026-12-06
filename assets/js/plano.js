@@ -5,6 +5,7 @@
      Nada é apagado. Continuam funcionando (LGPD, art. 18, § 5º): "Baixar uma cópia dos meus dados", "Apagar tudo e
      recomeçar" e, com conta, "Excluir minha conta".
    - Vendas fechadas (sem link de pagamento em config.js): o prazo não bloqueia nada e nenhum aviso do teste aparece.
+   - Link de pagamento sem checkout.abertura válida: idem, com um aviso no console (trava do dia da abertura, doc 15).
    - Avisos (Jurídico 06, 1.2, aprovados pelo HoP): antes de começar (perguntas iniciais), contador discreto durante o
      teste, aviso 1 ou 2 dias antes do fim e, no 8º dia, a tela com o preço e a garantia.
    - A demonstração não muda: tudo liberado. A assinatura vem da conta (my_entitlement no Supabase).
@@ -32,14 +33,23 @@
 
   /* o teste: dia em que o ano foi montado (no fuso do aparelho), dias corridos e quantos faltam (7 no 1º dia, 0 no 8º) */
   /* quem montou o ano antes da abertura das vendas começa o teste no dia da abertura (checkout.abertura, HoP 9ec8a49f) */
-  P.abertura = () => (/^\d{4}-\d{2}-\d{2}$/.test(CK.abertura || '') ? CK.abertura : '');
+  /* data de verdade (AAAA-MM-DD que existe no calendário: 2027-02-30 não vale) */
+  P.abertura = () => { const a = String(CK.abertura || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(a)) return ''; const d = new Date(`${a}T12:00:00`); return !isNaN(d) && diaLocal(d) === a ? a : ''; };
+  /* trava do dia em que as vendas abrem (Jurídico, HoP; doc 15): com link de pagamento e sem abertura válida, o prazo
+     não vale e nada é bloqueado; senão, quem montou o ano há mais de 7 dias cairia no só leitura no 1º dia de vendas */
+  let avisouAbertura = false;
+  const aberturaOk = () => {
+    if (P.abertura()) return true;
+    if (!avisouAbertura) { avisouAbertura = true; try { console.warn('ProfSimple: link de pagamento preenchido em config.js sem a data de abertura das vendas (abertura, AAAA-MM-DD). O teste de 7 dias não vale e nada é bloqueado até a data ser preenchida.'); } catch (e) { /* sem console */ } }
+    return false;
+  };
   P.inicioTeste = (s = st()) => {
     const d = s && s.createdAt ? new Date(s.createdAt) : null, montou = d && !isNaN(d) ? diaLocal(d) : PS.d.today(), ab = P.abertura();
     return ab && ab > montou ? ab : montou;
   };
   P.fimTeste = (s = st()) => PS.d.add(P.inicioTeste(s), DIAS_TESTE - 1); // o 7º dia, o último liberado
   P.faltam = (s = st(), hoje = PS.d.today()) => Math.max(0, Math.min(DIAS_TESTE, DIAS_TESTE - PS.d.diff(P.inicioTeste(s), hoje)));
-  const valeOPrazo = () => !!st() && !P.isDemo() && P.vendasAbertas() && !P.assinante();
+  const valeOPrazo = () => !!st() && !P.isDemo() && P.vendasAbertas() && !P.assinante() && aberturaOk();
   P.emTeste = () => valeOPrazo() && P.faltam() > 0;
   P.soLeitura = () => valeOPrazo() && P.faltam() === 0;
   /* tudo liberado? (o nome ficou do antigo Pro: as telas usam para PDF, copiar e criar) */

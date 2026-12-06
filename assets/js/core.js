@@ -331,7 +331,7 @@ PS.state = null;
 /* Proteção de versão (HoP 3e2b676a, desenho 18, risco 1): um documento de uma versão mais nova do que este app conhece
    (ex.: v: 2, depois da S1) não é aberto, nem salvo por cima. Um site antigo guardado no aparelho mostra "Atualize a página"
    e não apaga nada: PS.save não grava enquanto PS.versaoNova estiver ligado. A importação de cópia já recusava (validateState). */
-PS.VERSAO_DOC = 1;
+PS.VERSAO_DOC = 2; // v2: S1, planejamento por série (st.planos)
 PS.docNovo = (s) => !!s && typeof s === 'object' && typeof s.v === 'number' && s.v > PS.VERSAO_DOC;
 PS.versaoNova = false;
 PS.load = () => {
@@ -375,7 +375,7 @@ PS.validateState = (raw) => {
   const SLOT = /^[0-6]\|(manha|tarde|noite)\|\d{1,2}$/, LESSON = /^\d{4}-\d{2}-\d{2}\|[0-6]\|(manha|tarde|noite)\|\d{1,2}$/;
   const codes = (a) => (Array.isArray(a) ? [...new Set(a.filter((c) => typeof c === 'string' && CODE.test(c)))] : []);
   if (!isObj(raw)) fail('O arquivo não tem um ano letivo do ProfSimple.');
-  if (raw.v !== undefined && raw.v !== 1) fail('Este arquivo é de uma versão do ProfSimple que este app ainda não conhece.');
+  if (raw.v !== undefined && !(Number.isInteger(raw.v) && raw.v >= 1 && raw.v <= PS.VERSAO_DOC)) fail('Este arquivo é de uma versão do ProfSimple que este app ainda não conhece.');
   const p0 = raw.profile;
   if (!isObj(p0)) fail('Faltam as respostas das perguntas iniciais no arquivo.');
   const p = {
@@ -416,6 +416,12 @@ PS.validateState = (raw) => {
       return x;
     });
   }
+  // S1-16 · escolas: rótulo curto (até 40 caracteres), até 10, sem repetir
+  if (Array.isArray(p0.escolas)) {
+    const ids = new Set(), nomes = new Set();
+    p.escolas = p0.escolas.filter((e) => isObj(e) && ID.test(e.id) && !ids.has(e.id)).map((e) => ({ id: e.id, nome: str(e.nome, 40).replace(/\s+/g, ' ').trim() }))
+      .filter((e) => e.nome && !nomes.has(e.nome.toLowerCase()) && ids.add(e.id) && nomes.add(e.nome.toLowerCase())).slice(0, 10);
+  }
   if (!ISO.test(p.inicio) || !ISO.test(p.fim) || p.fim <= p.inicio) fail('As datas de início e fim do ano letivo estão inválidas.');
   if (!Array.isArray(p.dias) || !p.dias.length || !p.dias.every((d) => Number.isInteger(d) && d >= 0 && d <= 6)) fail('Os dias de aula estão inválidos.');
   if (!Array.isArray(p.turnos) || !p.turnos.length || !p.turnos.every((t) => PS.TURNOS[t])) fail('Os turnos estão inválidos.');
@@ -426,7 +432,9 @@ PS.validateState = (raw) => {
   if (!Array.isArray(raw.turmas) || !raw.turmas.length) fail('O arquivo não tem turmas.');
   const turmas = raw.turmas.map((t) => {
     if (!isObj(t) || !ID.test(t.id) || !/^(EI|EF|EM)\d$/.test(t.anoKey) || !PS.TURNOS[t.turno]) fail('Uma das turmas do arquivo está inválida.');
-    return { id: t.id, nome: str(t.nome, 60) || PS.turmaNome(t.anoKey, 'A'), anoKey: t.anoKey, etapa: t.anoKey.slice(0, 2), ano: Number(t.anoKey.slice(2)), turno: t.turno };
+    const o = { id: t.id, nome: str(t.nome, 60) || PS.turmaNome(t.anoKey, 'A'), anoKey: t.anoKey, etapa: t.anoKey.slice(0, 2), ano: Number(t.anoKey.slice(2)), turno: t.turno };
+    if ((p.escolas || []).some((e) => e.id === t.escolaId)) o.escolaId = t.escolaId; // S1-16
+    return o;
   });
   const tIds = new Set(turmas.map((t) => t.id));
   if (tIds.size !== turmas.length) fail('Há turmas repetidas no arquivo.');
@@ -441,6 +449,7 @@ PS.validateState = (raw) => {
       if (et === 'EM') { o.eixo = soEixo(a.eixo); o.competencias = soCompetencias(a.competencias); }
     }
     if (a.separarDuplas === true) o.separarDuplas = true; // B3: "Sempre separar as aulas duplas nesta turma"
+    if (a.planoProprio === true) o.planoProprio = true; // S1-2: "Esta turma usa um planejamento próprio"
     return o;
   });
   const aIds = new Set(atribs.map((a) => a.id));
@@ -470,6 +479,26 @@ PS.validateState = (raw) => {
     plan[k] = { periodos: v.periodos.slice(0, 4).map(codes), removidas: codes(v.removidas) };
     if (Array.isArray(v.itens)) plan[k].itens = v.itens.slice(0, 4).map(itensValidos); // B1 (e o item 5, depois)
   });
+  /* S1 · planejamento por série (v: 2): só as chaves que alguma turma usa hoje (série, com ou sem escola, ou turma:<id>) */
+  const planos = {};
+  if (raw.v === 2 && isObj(raw.planos)) {
+    const tmp = { profile: p, turmas, atribs }, usadas = new Set(atribs.map((a) => PS.chavePlano(a, tmp)));
+    const limpaPlano = (v) => {
+      if (!isObj(v) || !Array.isArray(v.periodos)) return null;
+      const o = { periodos: v.periodos.slice(0, 4).map(codes), removidas: codes(v.removidas) };
+      if (Array.isArray(v.itens)) o.itens = v.itens.slice(0, 4).map(itensValidos);
+      return o;
+    };
+    Object.entries(raw.planos).forEach(([k, v]) => { if (usadas.has(k)) { const o = limpaPlano(v); if (o) planos[k] = o; } });
+    /* a limpeza mudou a chave de uma turma (escola que não existe, "Outros" sem id válido): o planejamento vai junto */
+    const rawSt = { profile: { escolas: Array.isArray(p0.escolas) ? p0.escolas : [] }, turmas: raw.turmas, atribs: raw.atribs };
+    atribs.forEach((a) => {
+      const k2 = PS.chavePlano(a, tmp); if (planos[k2]) return;
+      const ra = raw.atribs.find((x) => isObj(x) && x.id === a.id);
+      let k1 = null; try { k1 = PS.chavePlano(ra, rawSt); } catch (e) { k1 = null; }
+      if (k1 && k1 !== k2 && Object.prototype.hasOwnProperty.call(raw.planos, k1)) { const o = limpaPlano(raw.planos[k1]); if (o) planos[k2] = o; }
+    });
+  }
   const TXT = ['tema', 'objetivos', 'metodologia', 'recursos', 'avaliacao', 'tarefa', 'obs'];
   const cleanAula = (v) => {
     const a = { status: PS.STATUS[v.status] ? v.status : 'draft', habs: codes(v.habs) };
@@ -496,7 +525,16 @@ PS.validateState = (raw) => {
   if (isObj(raw.flags)) Object.entries(raw.flags).forEach(([k, v]) => { if (WORD.test(k) && typeof v === 'boolean') flags[k] = v; });
   const unplaced = {};
   if (isObj(raw.unplaced)) Object.entries(raw.unplaced).forEach(([k, v]) => { if (aIds.has(k) && Number.isInteger(v) && v > 0) unplaced[k] = v; });
-  const out = { v: 1, profile: p, turmas, atribs, grade, unplaced, cal, plan, aulas, semAula, flags, createdAt: criadoValido(raw.createdAt) };
+  const out = { v: raw.v === 2 ? 2 : 1, profile: p, turmas, atribs, grade, unplaced, cal, aulas, semAula, flags, createdAt: criadoValido(raw.createdAt) };
+  if (out.v === 1 || isObj(raw.plan)) out.plan = plan; // o planejamento por turma de antes (v: 1); no v: 2 fica intacto por uma versão
+  if (out.v === 2) out.planos = planos; // v: 1 converte na primeira leitura (PS.converterPlanos)
+  if (isObj(raw.avisos)) { // S1-13 (aviso da conversão) e avisos dispensados
+    const av = {};
+    if (Array.isArray(raw.avisos.conversao)) av.conversao = raw.avisos.conversao.filter((x) => isObj(x) && typeof x.chave === 'string' && x.chave.length <= 80 && Array.isArray(x.atribs))
+      .map((x) => ({ chave: x.chave, atribs: x.atribs.filter((id) => aIds.has(id)) })).filter((x) => x.atribs.length > 1).slice(0, 40);
+    if (Array.isArray(raw.avisos.vistos)) av.vistos = [...new Set(raw.avisos.vistos.filter((x) => typeof x === 'string' && x.length <= 80))].slice(0, 500);
+    if (Object.keys(av).length) out.avisos = av;
+  }
   if (isObj(raw.limites)) { // do antigo plano Grátis (até 05/12): turma escolhida e planos criados por mês. Não é mais usado; fica para documentos antigos
     const l = { criados: {} };
     if (tIds.has(raw.limites.turma)) l.turma = raw.limites.turma;
@@ -516,6 +554,29 @@ PS.validateState = (raw) => {
     const du = {};
     Object.entries(raw.duplas).slice(0, 3000).forEach(([k, v]) => { if (LESSON.test(k) && ['separar', 'juntar'].includes(v)) du[k] = v; });
     out.duplas = du;
+  }
+  if (isObj(raw.semAvanco)) { // S2 · não houve aula e aula de avaliação, por aula (sem dado de aluno)
+    const sa = {}, alvo = (x) => typeof x === 'string' && (LESSON.test(x) || /^semAula:[\w|:-]{1,80}$/.test(x));
+    Object.entries(raw.semAvanco).slice(0, 3000).forEach(([k, m]) => {
+      if (!LESSON.test(k) || !isObj(m) || !aIds.has(m.atribId) || !['naoHouve', 'avaliacao'].includes(m.tipo)) return;
+      const o = { atribId: m.atribId, tipo: m.tipo, empurra: m.empurra !== false, em: ISO.test(m.em) ? m.em : k.slice(0, 10), mov: [] };
+      if (m.tipo === 'naoHouve' && PS.MOTIVOS_SEM_AULA[m.motivo]) o.motivo = m.motivo;
+      if (o.motivo === 'outro') { const t = str(m.outro, 200).replace(/\s+/g, ' ').trim().slice(0, 60); if (t) o.outro = t; }
+      if (Number.isInteger(m.n) && m.n >= 2 && m.n <= 3) o.n = m.n;
+      if (Array.isArray(m.mov)) o.mov = m.mov.filter((x) => Array.isArray(x) && x.length === 2 && LESSON.test(x[0]) && alvo(x[1])).slice(0, 400).map((x) => [x[0], x[1]]);
+      sa[k] = o;
+    });
+    if (Object.keys(sa).length) out.semAvanco = sa;
+  }
+  if (isObj(raw.extras)) { // S2-7 · "Levar para o 2º bimestre" só nesta turma: códigos da BNCC ou ids de conteúdo ("Outros")
+    const ex = {};
+    Object.entries(raw.extras).forEach(([id, porP]) => {
+      if (!aIds.has(id) || !isObj(porP)) return;
+      const e = {};
+      Object.entries(porP).forEach(([pp, l]) => { if (/^[0-3]$/.test(pp) && Array.isArray(l)) { const v = [...new Set(l.filter((c) => typeof c === 'string' && (CODIGO_BNCC.test(c) || ID.test(c))))].slice(0, 100); if (v.length) e[pp] = v; } });
+      if (Object.keys(e).length) ex[id] = e;
+    });
+    if (Object.keys(ex).length) out.extras = ex;
   }
   PS.bindAulas(out);
   return out;
@@ -540,7 +601,7 @@ PS.nomeAtrib = (a) => (PS.ehOutro(a) ? a.nome || 'Componente fora da BNCC' : PS.
 PS.chaveComp = (a) => (PS.ehOutro(a) ? `outro:${a.outro || a.id}` : a.comp);
 PS.grupoDaAtrib = (a) => (PS.ehOutro(a) ? (PS.AREAS_OUTRO[a.area] || {}).grupo || 'CH' : PS.compGroup(a.comp));
 PS.nomeArea = (area) => (PS.AREAS_OUTRO[area] ? PS.AREAS_OUTRO[area].nome : PS.AREA_OUTRA);
-PS.atribLabel = (a) => `${PS.turma(a.turmaId)?.nome || '?'} · ${PS.nomeAtrib(a)}`;
+PS.atribLabel = (a) => `${PS.nomeTurma(PS.turma(a.turmaId))} · ${PS.nomeAtrib(a)}`; // S1-16: com a escola, quando há turmas de escolas diferentes
 const MAX_ITENS = 80; // por período, ao adicionar ou colar
 const MAX_RELACIONADAS = 5;
 const CODIGO_BNCC = /^E[IFM]\d{2}[A-Z]{2,3}\d{2,3}$/;
@@ -601,7 +662,7 @@ PS.rotuloCompetencia = (n) => (PS.ITINERARIOS.competencias.some((x) => x.n === n
 /* Monta turmas, atribuições, grade e planejamento a partir das respostas do onboarding */
 PS.buildFromProfile = (p) => {
   p.entrega = PS.entregas(p);
-  const st = { v: 1, profile: p, turmas: [], atribs: [], grade: {}, unplaced: {}, cal: { ignorar: [], eventos: [], periodEnds: null }, plan: {}, aulas: {}, semAula: {}, flags: {}, createdAt: new Date().toISOString() };
+  const st = { v: 2, profile: p, turmas: [], atribs: [], grade: {}, unplaced: {}, cal: { ignorar: [], eventos: [], periodEnds: null }, planos: {}, aulas: {}, semAula: {}, flags: {}, createdAt: new Date().toISOString() };
   const letras = 'ABCDEFGHIJ';
   p.anos.forEach((key) => {
     const cfg = p.turmasPorAno[key] || { qtd: 1, turno: p.turnos[0] };
@@ -741,7 +802,26 @@ PS.compute = () => {
     arr.forEach((L) => { L.kTotal = cnt[L.p] + 1; });
   });
   const byId = {}; lessons.forEach((L) => { byId[L.id] = L; });
-  PS._cache = { days, info, periods, lessons, byAtrib, byDate, hol, byId, blocoDe: blocosDaGrade(byAtrib, p) };
+  const blocoDe = blocosDaGrade(byAtrib, p);
+  /* S2-2 · aulas sem avanço (st.semAvanco): L.semAvanco (o tipo), L.marca (id da marca) e L.q, a posição de conteúdo
+     (k menos as aulas sem avanço que empurram, antes dela no período). L.K = kTotal: o mesmo K de sempre. Uma marca na
+     1ª aula de um bloco junto vale para as n aulas do bloco (S2-14). */
+  const semAv = {};
+  Object.entries(st.semAvanco || {}).forEach(([id, m]) => {
+    const L = byId[id]; if (!L || !m || L.atribId !== m.atribId) return;
+    const b = blocoDe[id], n = Math.max(1, Math.min(3, Number(m.n) || 1));
+    (b && b.ids[0] === id ? b.ids.slice(0, n) : [id]).forEach((x) => { if (byId[x] && byId[x].atribId === m.atribId) semAv[x] = { tipo: m.tipo, empurra: m.empurra !== false, marca: id }; });
+  });
+  Object.values(byAtrib).forEach((arr) => {
+    const antes = {};
+    arr.forEach((L) => {
+      L.K = L.kTotal; L.q = L.k - (antes[L.p] || 0);
+      const s = semAv[L.id]; if (!s) return;
+      L.semAvanco = s.tipo; L.marca = s.marca;
+      if (s.empurra) antes[L.p] = (antes[L.p] || 0) + 1;
+    });
+  });
+  PS._cache = { days, info, periods, lessons, byAtrib, byDate, hol, byId, blocoDe };
   return PS._cache;
 };
 /* B3 · aula dupla (Pedagógico 07, seção 3.1): aulas da mesma turma e componente, no mesmo dia e turno, em horários
@@ -780,40 +860,218 @@ const blocosDaGrade = (byAtrib, p) => {
   return blocoDe;
 };
 
-/* ---------- planejamento anual ---------- */
-PS.distribute = (st, atribId) => {
-  const a = st.atribs.find((x) => x.id === atribId); if (!a) return;
-  const t = st.turmas.find((x) => x.id === a.turmaId);
+/* ---------- planejamento anual ----------
+   S1 (desenho launch/engenharia/18; regras do Pedagógico 10, S1-1 a S1-16): um planejamento por série e componente,
+   em st.planos[chave], compartilhado pelas turmas com a mesma escola, o mesmo ano ou série e o mesmo componente.
+   - chave da série: 'EF6|ef:MA', 'EF6|outro:<id>' ou, com escola, 'EF6|e:<id da escola>|ef:MA'; turma com planejamento
+     próprio (atribs[].planoProprio): 'turma:<atribId>';
+   - PS.planFor(atribId) continua sendo a porta única: devolve o planejamento da chave da turma (as telas mudam o objeto);
+   - o ritmo continua por turma (L.k, L.kTotal): cada turma anda no planejamento comum com as próprias aulas (S1-5);
+   - st.plan (um por turma, até 06/12) fica intacto por uma versão: volta atrás e apps antigos. A conversão (S1-12, S1-13)
+     roda uma vez, na primeira leitura de um documento sem v: 2, e nunca muda plano de aula. */
+const escolaValida = (st, id) => !!id && (st.profile.escolas || []).some((e) => e.id === id);
+PS.chaveSerie = (a, st = PS.state) => {
+  const t = a && st.turmas.find((x) => x.id === a.turmaId); if (!t) return null;
+  return `${t.anoKey}|${escolaValida(st, t.escolaId) ? `e:${t.escolaId}|` : ''}${PS.chaveComp(a)}`;
+};
+PS.chavePlano = (a, st = PS.state) => (a && a.planoProprio ? `turma:${a.id}` : PS.chaveSerie(a, st));
+PS.atribsDoPlano = (chave, st = PS.state) => st.atribs.filter((a) => PS.chavePlano(a, st) === chave)
+  .sort((x, y) => (st.turmas.find((t) => t.id === x.turmaId)?.nome || '').localeCompare(st.turmas.find((t) => t.id === y.turmaId)?.nome || '', 'pt-BR'));
+/* a distribuição automática de um grupo de turmas: o peso de cada período é a soma das aulas das turmas (S1-6) */
+const distribuicao = (st, ids, velho) => {
+  const a = st.atribs.find((x) => x.id === ids[0]), t = a && st.turmas.find((x) => x.id === a.turmaId); if (!t) return null;
+  const C = PS.compute(), N = C.periods.length;
   if (PS.ehOutro(a)) { // B1: nada a distribuir (os conteúdos são do professor). Mudou a divisão do ano: os itens ficam, nenhum se perde
-    const N = PS.compute().periods.length, old = st.plan[atribId], itens = Array.from({ length: N }, () => []);
-    ((old && old.itens) || []).forEach((lista, i) => (lista || []).forEach((x) => itens[Math.min(i, N - 1)].push(x)));
-    st.plan[atribId] = { periodos: Array.from({ length: N }, () => []), removidas: [], itens };
-    return;
+    const itens = Array.from({ length: N }, () => []);
+    ((velho && velho.itens) || []).forEach((lista, i) => (lista || []).forEach((x) => itens[Math.min(i, N - 1)].push(x)));
+    return { periodos: Array.from({ length: N }, () => []), removidas: [], itens };
   }
   const items = PS.itemsFor(a.comp, t.anoKey);
-  const C = PS.compute();
-  const w = C.periods.map((pr) => (C.byAtrib[atribId] || []).filter((L) => L.p === pr.i).length);
+  const w = C.periods.map((pr) => ids.reduce((s, id) => s + (C.byAtrib[id] || []).filter((L) => L.p === pr.i).length, 0));
   let periodos;
-  if (t.etapa === 'EI') periodos = PS.distribuirEI(items, C.periods.length); // os 5 campos em todos os períodos
+  if (t.etapa === 'EI') periodos = PS.distribuirEI(items, N); // os 5 campos em todos os períodos
   else if (t.etapa === 'EM') periodos = PS.distribuirEM(a.comp, t.ano, w); // intercalado pelo eixo do Médio
   else if (PS.INTERCALAR.has(a.comp)) periodos = PS.distribuirComEixo(items, w, PS.eixoDe, a.comp === 'ef:LP' ? 'linha' : 'eixo');
   else { // demais componentes do Fundamental: fatias contínuas na ordem dos códigos
     const codes = items.map((it) => it.c); let pos = 0;
-    periodos = PS.metas(codes.length, w).map((n) => { const s = codes.slice(pos, pos + n); pos += n; return s; });
+    periodos = PS.metas(codes.length, w).map((n) => { const x = codes.slice(pos, pos + n); pos += n; return x; });
   }
-  st.plan[atribId] = { periodos, removidas: [] };
+  return { periodos, removidas: [] };
 };
+PS.distribute = (st, atribId) => {
+  if (st === PS.state) PS.converterPlanos(st); // documento antigo: converte antes de mexer
+  const a = st.atribs.find((x) => x.id === atribId); if (!a) return;
+  if (!st.planos) st.planos = {};
+  const chave = PS.chavePlano(a, st), ids = PS.atribsDoPlano(chave, st).map((x) => x.id);
+  const pl = distribuicao(st, ids.length ? ids : [atribId], st.planos[chave]);
+  if (pl) st.planos[chave] = pl;
+};
+const planoOk = (pl, N, outro) => !!pl && Array.isArray(pl.periodos) && pl.periodos.length === N && (!outro || (Array.isArray(pl.itens) && pl.itens.length === N));
 PS.planFor = (atribId) => {
-  const st = PS.state;
-  const N = PS.compute().periods.length;
-  let pl = st.plan[atribId];
-  if (!pl || pl.periodos.length !== N || (PS.ehOutro(PS.atrib(atribId)) && (!Array.isArray(pl.itens) || pl.itens.length !== N))) { PS.distribute(st, atribId); pl = st.plan[atribId]; }
-  return pl;
+  const st = PS.state; PS.converterPlanos(st);
+  const a = PS.atrib(atribId), N = PS.compute().periods.length, chave = PS.chavePlano(a, st);
+  if (!planoOk(st.planos[chave], N, PS.ehOutro(a))) PS.distribute(st, atribId);
+  return st.planos[chave];
+};
+/* S1-12 e S1-13 · conversão do planejamento por turma (st.plan) para o da série (st.planos). Nunca toca em aulas, semAula
+   nem duplas. Editado = diferente do que a distribuição automática daria hoje para aquela turma sozinha. */
+const normPlano = (pl) => JSON.stringify({ p: (pl.periodos || []).map((x) => [...(x || [])]), r: [...(pl.removidas || [])], i: (pl.itens || []).map((l) => (l || []).map((x) => [x.texto, x.codigo || '', (x.relacionadas || []).join(',')])) });
+const clonar = (x) => JSON.parse(JSON.stringify(x));
+PS.converterPlanos = (st) => {
+  if (!st || st.v === 2) return false;
+  if (!st.planos) st.planos = {};
+  const C = PS.compute(), N = C.periods.length, velho = st.plan || {}, grupos = {};
+  st.atribs.forEach((a) => { const k = PS.chaveSerie(a, st); if (k) (grupos[k] = grupos[k] || []).push(a); });
+  const avisos = [];
+  Object.entries(grupos).forEach(([k, as0]) => {
+    const as = PS.atribsDoPlano(k, Object.assign({}, st, { atribs: as0 })), outro = PS.ehOutro(as[0]);
+    const vers = as.map((a) => {
+      let pl = velho[a.id];
+      if (pl && outro && Array.isArray(pl.itens) && pl.itens.length !== N) pl = distribuicao(st, [a.id], pl); // como o planFor de antes
+      if (!planoOk(pl, N, outro)) return { a, pl: null, ed: false }; // o app de antes recalcularia: não há edição a guardar
+      const auto = distribuicao(st, [a.id], pl);
+      return { a, pl, ed: normPlano(pl) !== normPlano(auto) };
+    });
+    const editadas = vers.filter((v) => v.ed), distintas = [...new Set(editadas.map((v) => normPlano(v.pl)))];
+    if (!distintas.length) { st.planos[k] = distribuicao(st, as.map((a) => a.id)); return; }
+    const base = editadas[0], nb = normPlano(base.pl);
+    st.planos[k] = clonar(base.pl);
+    if (distintas.length < 2) return;
+    // 2 ou mais versões editadas e diferentes: cada uma diferente da base fica como planejamento próprio (nada se perde)
+    editadas.filter((v) => normPlano(v.pl) !== nb).forEach((v) => { v.a.planoProprio = true; st.planos[`turma:${v.a.id}`] = clonar(v.pl); });
+    avisos.push({ chave: k, atribs: as.map((a) => a.id) });
+  });
+  if (avisos.length) st.avisos = Object.assign({}, st.avisos, { conversao: [...((st.avisos && st.avisos.conversao) || []), ...avisos] });
+  st.v = 2;
+  return true;
+};
+/* cópias guardadas no aparelho do que o professor troca ao unificar, desligar o próprio ou mudar de escola (como a versão
+   descartada no conflito da nuvem): nunca vão para o documento nem para a nuvem */
+PS.guardarPlano = (chave, pl, motivo) => {
+  if (!pl) return;
+  try {
+    const K = 'profsimple:planos-guardados', l = JSON.parse(localStorage.getItem(K) || '[]');
+    l.unshift({ em: new Date().toISOString(), chave, motivo, plano: pl });
+    localStorage.setItem(K, JSON.stringify(l.slice(0, 20)));
+  } catch (e) { /* sem espaço: segue */ }
+};
+/* S1-2 · planejamento próprio: ligar leva uma cópia do planejamento da série; desligar troca a cópia pelo da série
+   (se a turma era a única da série, a cópia vira o planejamento da série: nada se perde) */
+PS.ligarProprio = (atribId) => {
+  const st = PS.state, a = PS.atrib(atribId); if (!a || a.planoProprio) return false;
+  const pl = clonar(PS.planFor(atribId)); a.planoProprio = true; st.planos[`turma:${a.id}`] = pl;
+  return true;
+};
+PS.desligarProprio = (atribId) => {
+  const st = PS.state, a = PS.atrib(atribId); if (!a || !a.planoProprio) return false;
+  const kp = `turma:${a.id}`, pl = st.planos[kp], ks = PS.chaveSerie(a, st);
+  a.planoProprio = false; delete st.planos[kp];
+  if (!PS.atribsDoPlano(ks, st).some((x) => x.id !== a.id) && !st.planos[ks]) st.planos[ks] = pl; // era a única: a cópia vira a da série
+  else PS.guardarPlano(kp, pl, 'desligar-proprio');
+  return true;
+};
+/* "Unificar usando o do 6º A": o planejamento desta turma passa a valer para a série; as turmas da série (mesma escola, ano
+   e componente) que estavam juntas na conversão, ou que o professor indicar, deixam o planejamento próprio */
+PS.unificar = (atribIdBase, ids = null) => {
+  const st = PS.state, a = PS.atrib(atribIdBase); if (!a) return false;
+  const ks = PS.chaveSerie(a, st), pl = clonar(PS.planFor(atribIdBase));
+  const alvo = st.atribs.filter((x) => PS.chaveSerie(x, st) === ks && (!ids || ids.includes(x.id) || x.id === a.id));
+  alvo.forEach((x) => { if (x.planoProprio) { if (x.id !== a.id) PS.guardarPlano(`turma:${x.id}`, st.planos[`turma:${x.id}`], 'unificar'); delete st.planos[`turma:${x.id}`]; x.planoProprio = false; } });
+  if (st.planos[ks] && normPlano(st.planos[ks]) !== normPlano(pl)) PS.guardarPlano(ks, st.planos[ks], 'unificar');
+  st.planos[ks] = pl;
+  if (st.avisos && st.avisos.conversao) st.avisos.conversao = st.avisos.conversao.filter((x) => x.chave !== ks);
+  return true;
+};
+/* S1-14 · "Copiar planejamento para…": só para uma turma que usa outro planejamento (próprio, de outra escola ou série);
+   dentro do mesmo grupo não há o que copiar. O que é trocado fica guardado no aparelho. */
+PS.copiarPlanejamento = (deAtribId, paraAtribId) => {
+  const st = PS.state, de = PS.atrib(deAtribId), para = PS.atrib(paraAtribId); if (!de || !para) return false;
+  const kd = PS.chavePlano(de), kp = PS.chavePlano(para); if (!kd || !kp || kd === kp || PS.chaveComp(de) !== PS.chaveComp(para)) return false;
+  const pl = clonar(PS.planFor(deAtribId));
+  if (st.planos[kp] && normPlano(st.planos[kp]) !== normPlano(pl)) PS.guardarPlano(kp, st.planos[kp], 'copiar');
+  st.planos[kp] = pl; return true;
+};
+PS.dispensarAvisoConversao =(chave) => { const st = PS.state; if (st.avisos && st.avisos.conversao) st.avisos.conversao = st.avisos.conversao.filter((x) => x.chave !== chave); };
+/* S1-16 · escola na turma: rótulo curto e opcional (até 40 caracteres), sem dado de aluno. profile.escolas = [{ id, nome }]
+   e turmas[].escolaId. A chave usa o id: renomear não mexe em nada. */
+PS.MAX_ESCOLAS = 10;
+PS.escolas = () => PS.state.profile.escolas || [];
+PS.escola = (id) => PS.escolas().find((e) => e.id === id) || null;
+PS.addEscola = (nome) => {
+  const p = PS.state.profile, n = limpa(nome, 40); if (!n) return null;
+  p.escolas = Array.isArray(p.escolas) ? p.escolas : [];
+  const ja = p.escolas.find((e) => e.nome.toLowerCase() === n.toLowerCase()); if (ja) return ja;
+  if (p.escolas.length >= PS.MAX_ESCOLAS) return null;
+  const e = { id: PS.uid(), nome: n }; p.escolas.push(e); return e;
+};
+PS.renomearEscola = (id, nome) => { const e = PS.escola(id), n = limpa(nome, 40); if (!e || !n) return false; e.nome = n; return true; };
+PS.apagarEscola = (id) => { const st = PS.state; if (st.turmas.some((t) => t.escolaId === id)) return false; st.profile.escolas = PS.escolas().filter((e) => e.id !== id); return true; };
+/* mudar a escola de uma turma: ela vai para o grupo da escola nova; sem grupo, leva uma cópia do que usava (S1-16, teste 3) */
+PS.mudarEscola = (turmaId, escolaId) => {
+  const st = PS.state, t = PS.turma(turmaId); if (!t) return false;
+  const novo = escolaId && PS.escola(escolaId) ? escolaId : null;
+  if ((t.escolaId || null) === novo) return false;
+  const as = st.atribs.filter((a) => a.turmaId === turmaId), antes = as.map((a) => ({ a, k: PS.chaveSerie(a, st), pl: a.planoProprio ? null : clonar(PS.planFor(a.id)) }));
+  if (novo) t.escolaId = novo; else delete t.escolaId;
+  antes.forEach(({ a, k, pl }) => {
+    if (!pl) return; // planejamento próprio: não muda
+    const k2 = PS.chaveSerie(a, st);
+    if (!st.planos[k2]) st.planos[k2] = pl;
+    if (!PS.atribsDoPlano(k, st).length && st.planos[k]) { PS.guardarPlano(k, st.planos[k], 'mudar-escola'); delete st.planos[k]; }
+  });
+  PS._cache = null;
+  return true;
+};
+/* a escola aparece no nome da turma só quando há turmas de escolas diferentes (S1-16) */
+PS.escolasDiferentes = () => new Set(PS.state.turmas.map((t) => (escolaValida(PS.state, t.escolaId) ? t.escolaId : ''))).size > 1;
+PS.nomeTurma = (t) => { if (!t) return '?'; const e = PS.escolasDiferentes() && escolaValida(PS.state, t.escolaId) ? PS.escola(t.escolaId) : null; return e ? `${t.nome} · ${e.nome}` : t.nome; };
+/* S1-6 · aviso: uma turma do grupo com menos de 75% das aulas do ano da turma com mais aulas */
+PS.LIMITE_RITMO = 0.75;
+PS.avisoRitmo = (chave) => {
+  const C = PS.compute(), as = PS.atribsDoPlano(chave); if (as.length < 2) return null;
+  const n = as.map((a) => ({ a, n: (C.byAtrib[a.id] || []).length })), max = n.reduce((m, x) => (x.n > m.n ? x : m), n[0]);
+  const menor = n.filter((x) => x.n < PS.LIMITE_RITMO * max.n).sort((x, y) => x.n - y.n)[0];
+  return menor ? { mais: max.a, nMais: max.n, menos: menor.a, nMenos: menor.n } : null;
+};
+/* S1-4 · em que turmas a habilidade (ou o conteúdo dos "Outros") já foi trabalhada: [{ atribId, n }] */
+PS.trabalhadaEm = (chave, code) => {
+  const C = PS.compute();
+  return PS.atribsDoPlano(chave).map((a) => ({ atribId: a.id, n: (C.byAtrib[a.id] || []).filter((L) => { const d = PS.lessonData(L); return d && d.status === 'done' && (d.habs || []).includes(code); }).length })).filter((x) => x.n > 0);
+};
+/* S1-8 · aula par: a aula da outra turma do mesmo planejamento, no mesmo período e na mesma posição de conteúdo.
+   A posição é L.q (S2-2: já desconta as aulas que não aconteceram e as de avaliação); sem a S2, é a posição L.k. */
+PS.posConteudo = (L) => (L && typeof L.q === 'number' ? L.q : L ? L.k : null);
+PS.aulaPar = (L, outroAtribId) => {
+  if (!L || PS.posConteudo(L) == null) return null;
+  const q = PS.posConteudo(L);
+  return (PS.compute().byAtrib[outroAtribId] || []).find((x) => x.p === L.p && PS.posConteudo(x) === q) || null;
+};
+/* "Usar o plano do 6º A": só as turmas do mesmo planejamento cuja aula par tem plano salvo */
+PS.paresComPlano = (L) => {
+  const a = L && PS.atrib(L.atribId); if (!a) return [];
+  return PS.atribsDoPlano(PS.chavePlano(a)).filter((x) => x.id !== a.id).map((x) => ({ atribId: x.id, L: PS.aulaPar(L, x.id) }))
+    .filter((x) => x.L && PS.lessonData(x.L));
+};
+/* copia como rascunho, sem as observações e sem a fase de antes (como o "Copiar para outra turma"). A tela pergunta antes
+   de trocar um plano salvo. */
+PS.usarPlanoDaPar = (L, Lpar) => {
+  const src = Lpar && PS.lessonData(Lpar); if (!L || !src) return null;
+  const rec = JSON.parse(JSON.stringify(src)); delete rec.antes; delete rec.atribId;
+  return PS.setLessonData(L, Object.assign(rec, { status: 'draft', obs: '' }));
 };
 /* ---------- B1 · conteúdos do componente "Outros" (plan[atribId].itens) ----------
    item = { id, tipo: 'conteudo', texto, codigo? (código da rede, nunca da BNCC), origem: 'voce' | 'escola',
    relacionadas: [códigos da BNCC que o professor ligou] }. A mesma lista guarda, com o item 5, as notas da escola e da rede. */
 PS.sequencia = (atribId, p) => { const pl = PS.planFor(atribId); return PS.ehOutro(PS.atrib(atribId)) ? (pl.itens[p] || []) : (pl.periodos[p] || []); };
+/* S2-7 · a lista do período para uma turma: o que ela levou do período anterior só para ela (st.extras[atribId][p]),
+   no começo, mais a lista do planejamento (sem repetir). É a lista das contas de conteúdo da aula (habSlot). */
+PS.listaDoPeriodo = (atribId, p) => {
+  const base = PS.sequencia(atribId, p), ex = ((PS.state.extras || {})[atribId] || {})[p] || [];
+  if (!ex.length) return base;
+  if (!PS.ehOutro(PS.atrib(atribId))) return [...new Set([...ex, ...base])];
+  const its = ex.map((id) => { const f = PS.acharItem(atribId, id); return f ? f.item : null; }).filter(Boolean), ids = new Set(its.map((x) => x.id));
+  return [...its, ...base.filter((x) => !ids.has(x.id))];
+};
 PS.novoItem = (x) => {
   const it = { id: PS.uid(), tipo: 'conteudo', texto: limpa(x && x.texto, 300), origem: x && x.origem === 'escola' ? 'escola' : 'voce', relacionadas: relacionadasValidas(x && x.relacionadas) };
   const cod = limpa(x && x.codigo, 20);
@@ -956,14 +1214,14 @@ const habSlot = (k, kTotal, n, ei) => (ei ? k % n : Math.min(n - 1, Math.floor((
 const eiDe = (atribId) => { const a = PS.atrib(atribId), t = a && PS.turma(a.turmaId); return !!t && t.etapa === 'EI'; };
 /* B1: o conteúdo no slot da aula (a mesma conta das habilidades, em fatias seguidas) e o da aula para a tela, o diário e o
    rascunho (aula dupla junta: o da 1ª aula, como a habilidade principal) */
-const itemNoSlot = (L) => { const pl = PS.planFor(L.atribId), lista = (pl.itens && pl.itens[L.p]) || []; return lista.length ? lista[habSlot(L.k, L.kTotal, lista.length, false)] : null; };
+const itemNoSlot = (L) => { if (L.semAvanco) return null; const lista = PS.listaDoPeriodo(L.atribId, L.p); return lista.length ? lista[habSlot(PS.posConteudo(L), L.kTotal, lista.length, false)] : null; };
 PS.itemDaAula = (L) => (L && PS.ehOutro(PS.atrib(L.atribId)) ? itemNoSlot(PS.aulaPrincipal(L)) : null);
 const sugereUma = (L) => {
   if (PS.ehOutro(PS.atrib(L.atribId))) { const it = itemNoSlot(L); return it ? (it.relacionadas || []).slice(0, MAX_RELACIONADAS) : []; } // só as que o professor ligou
-  const pl = PS.planFor(L.atribId);
-  const list = pl.periodos[L.p] || [];
+  if (L.semAvanco) return []; // S2-2: aula sem avanço não recebe conteúdo novo
+  const list = PS.listaDoPeriodo(L.atribId, L.p);
   if (!list.length) return [];
-  return [list[habSlot(L.k, L.kTotal, list.length, eiDe(L.atribId))]];
+  return [list[habSlot(PS.posConteudo(L), L.kTotal, list.length, eiDe(L.atribId))]];
 };
 /* aula dupla junta: a união das sugeridas para as aulas do bloco, sem repetir, até 3 (07, 3.2) */
 PS.suggest = (L) => {
@@ -1088,7 +1346,7 @@ PS.campoEI = (code) => (/^EI0[1-3][A-Z]{2}\d{2}$/.test(code || '') ? CAMPOS_EI[c
 PS.origemDaAula = (L) => {
   L = PS.aulaPrincipal(L); // aula dupla junta: a conta parte da 1ª aula do bloco
   const C = PS.compute(), pr = C.periods[L.p], a = PS.atrib(L.atribId), t = a && PS.turma(a.turmaId);
-  const etapa = t ? t.etapa : 'EF', list = PS.planFor(L.atribId).periodos[L.p] || [];
+  const etapa = t ? t.etapa : 'EF', list = PS.ehOutro(a) ? [] : PS.listaDoPeriodo(L.atribId, L.p);
   if (PS.ehOutro(a)) return origemOutro(L, C, pr, etapa);
   const d = PS.lessonData(L), code = PS.habPrincipal(L);
   const o = { atribId: L.atribId, p: L.p, periodo: pr ? pr.nome : '', divisao: PS.DIVISOES[PS.state.profile.divisao]?.nome || '', etapa,
@@ -1096,7 +1354,7 @@ PS.origemDaAula = (L) => {
   if (etapa === 'EI') o.campo = PS.campoEI(code);
   else if (o.dentro) {
     let achou = false;
-    (C.byAtrib[L.atribId] || []).forEach((x) => { if (x.p !== L.p || PS.habPrincipal(x) !== code) return; o.total++; if (!achou) o.pos++; if (x.id === L.id) achou = true; });
+    (C.byAtrib[L.atribId] || []).forEach((x) => { if (x.p !== L.p || x.semAvanco || PS.habPrincipal(x) !== code) return; o.total++; if (!achou) o.pos++; if (x.id === L.id) achou = true; });
   }
   if (etapa === 'EM' && code && a) { const x = PS.emPool(a.comp).find((y) => y.c === code); if (x) o.serie = x.serie || 0; }
   // aula dupla junta (B3): as aulas do bloco contam todas ("aulas 3 e 4 de 11") e o total de minutos vai no destaque
@@ -1114,7 +1372,7 @@ const blocoNaOrigem = (o, L) => {
   return o;
 };
 const origemOutro = (L, C, pr, etapa) => {
-  const lista = PS.planFor(L.atribId).itens[L.p] || [], item = itemNoSlot(L);
+  const lista = PS.listaDoPeriodo(L.atribId, L.p), item = itemNoSlot(L);
   const o = { atribId: L.atribId, p: L.p, periodo: pr ? pr.nome : '', divisao: PS.DIVISOES[PS.state.profile.divisao]?.nome || '', etapa,
     outro: true, item, code: null, vazio: !lista.length, dentro: !!item, extra: 0, pos: 0, total: 0, campo: '', serie: null };
   if (item) {
@@ -1137,7 +1395,7 @@ PS.itensTrabalhados = (atribId) => {
 /* quantas aulas cada habilidade do período tem (mostrado no Planejamento): { código: n }, pela mesma habilidade principal */
 PS.aulasPorHab = (atribId, p) => {
   const out = {};
-  (PS.compute().byAtrib[atribId] || []).forEach((L) => { if (L.p !== p) return; const c = PS.habPrincipal(L); if (c) out[c] = (out[c] || 0) + 1; });
+  (PS.compute().byAtrib[atribId] || []).forEach((L) => { if (L.p !== p || L.semAvanco) return; const c = PS.habPrincipal(L); if (c) out[c] = (out[c] || 0) + 1; }); // S2: a aula sem avanço não conta
   return out;
 };
 /* ---------- planos de aula presos à turma (não ao horário) ----------
@@ -1245,6 +1503,24 @@ PS.remapAulas = (st) => {
     mov.forEach((x) => { d[x.destino] = d0[x.origem]; });
     st.duplas = d;
   }
+  /* S2 · as marcas (não houve aula, avaliação) andam como os planos: mesmo dia; senão a aula mais próxima do período; senão
+     ficam com a chave de antes, sem aula (PS.marcasSemAula). O mov de antes não vale mais: o Desfazer só tira a marca. */
+  if (st.semAvanco && typeof st.semAvanco === 'object') {
+    const sa = {}, resto = [];
+    Object.entries(st.semAvanco).forEach(([id, m]) => {
+      if (!m) return;
+      const m2 = Object.assign({}, m, { mov: [] }), L = lessonById[id];
+      if (!PS.atrib(m.atribId) || (L && L.atribId === m.atribId)) sa[id] = m2; else resto.push([id, m2]);
+    });
+    resto.sort((x, y) => x[1].atribId.localeCompare(y[1].atribId) || ordemDe(x[0]).localeCompare(ordemDe(y[0])));
+    resto.forEach(([id, m]) => {
+      const dia = id.slice(0, 10), ls = C.byAtrib[m.atribId] || [], p = periodoDe(dia);
+      let dest = ls.find((l) => l.date === dia && !sa[l.id]);
+      if (!dest) { let best = null; ls.forEach((l) => { if (l.p !== p || sa[l.id]) return; const dd = Math.abs(diasEntre(dia, l.date)) - (l.date > dia ? 0.5 : 0); if (!best || dd < best.dd) best = { l, dd }; }); dest = best && best.l; }
+      if (dest) sa[dest.id] = m; else if (!sa[id]) sa[id] = m;
+    });
+    st.semAvanco = sa;
+  }
   st.aulas = out; st.semAula = semAula; PS._cache = null;
   return { movidos, semAula: Object.keys(semAula).length };
 };
@@ -1275,6 +1551,8 @@ PS.workedCodes = (atribId) => {
    Nenhuma ação apaga o que o professor escreveu: as mudanças de fase só trocam o status, e o rascunho só preenche
    campos vazios. O app do celular usa as mesmas funções. */
 PS.faseDaAula = (L, hoje = PS.d.today()) => {
+  const m = PS.marcaDaAula(L);
+  if (m && m.tipo === 'naoHouve') return { status: 'naoHouve', auto: false, podeDar: L.date <= hoje, date: L.date, principal: null, secundario: 'desfazer', editavel: false, marca: m }; // S2
   const a = PS.lessonData(L), auto = !a && PS.temRascunhoAuto(L);
   const status = a && PS.STATUS[a.status] ? a.status : auto ? 'draft' : 'none';
   const podeDar = L.date <= hoje;
@@ -1283,7 +1561,7 @@ PS.faseDaAula = (L, hoje = PS.d.today()) => {
   } : {
     none: [null, null], draft: ['pronta', auto ? null : 'completar'], ready: [null, 'completar'], done: [null, 'desfazer'],
   })[status];
-  return { status, auto, podeDar, date: L.date, principal: F[0], secundario: F[1], editavel: status !== 'done' };
+  return { status, auto, podeDar, date: L.date, principal: F[0], secundario: F[1], editavel: status !== 'done', avaliacao: !!(m && m.tipo === 'avaliacao'), marca: m };
 };
 const PLANO_VAZIO = () => ({ status: 'draft', habs: [], tema: '', objetivos: '', metodologia: '', recursos: '', avaliacao: '', tarefa: '', obs: '' });
 /* preenche só os campos vazios com o rascunho; devolve quantos campos preencheu. Aula dada não muda. */
@@ -1304,11 +1582,178 @@ PS.completarRascunho = (L) => {
 PS.mudarFase = (L, acao, hoje = PS.d.today()) => {
   const f = PS.faseDaAula(L, hoje);
   if (!['pronta', 'dada', 'desfazer'].includes(acao) || (acao !== f.principal && acao !== f.secundario)) return false;
+  if (f.status === 'naoHouve') return PS.desfazerSemAvanco(L); // S2-6
   const a = PS.materializar(L); // o rascunho do ProfSimple vira o plano, com todos os campos
   if (acao === 'pronta') a.status = 'ready';
   else if (acao === 'dada') { a.antes = f.status === 'none' ? 'draft' : f.status; a.status = 'done'; }
   else { a.status = ['draft', 'ready'].includes(a.antes) ? a.antes : 'ready'; delete a.antes; }
   return true;
+};
+/* ---------- S2 · aula que não aconteceu e aula de avaliação ----------
+   Regras do Pedagógico (10, S2-1 a S2-14); desenho em launch/engenharia/18. Por turma, no documento:
+   st.semAvanco[id da aula (a 1ª do bloco junto)] = { atribId, tipo: 'naoHouve' | 'avaliacao', motivo?, outro? (até 60),
+     empurra (S2-5), em (dia da marcação), n (aulas do bloco, S2-14), mov: [[origem, destino | 'semAula:<chave>'], ...] }.
+   A conta de conteúdo (L.q, no compute) pula as marcas com empurra. Os planos salvos e não dados depois da aula andam
+   uma aula comum para a frente (n, num bloco), e o mov guarda cada passo para o Desfazer. Nada se apaga: o que não cabe
+   no período vai para "Planos sem aula". Nenhum dado de aluno. */
+PS.MOTIVOS_SEM_AULA = { feriado: 'feriado ou ponto facultativo', falta: 'falta do professor', evento: 'evento ou atividade da escola', paralisacao: 'greve ou paralisação', outro: 'outro' };
+PS.MOTIVOS_FUTURO = ['evento', 'outro']; // S2-12: os únicos que valem para data futura
+PS.MAX_MARCAS = 3000;
+PS.marcaDaAula = (L) => {
+  if (!L) return null;
+  const C = PS.compute(), x = C.byId[L.id] || L, id = x.marca; if (!id) return null;
+  const m = (PS.state.semAvanco || {})[id];
+  return m ? Object.assign({ id }, m) : null;
+};
+/* texto do motivo para o diário e a tela: "feriado ou ponto facultativo"; "Outro" com o texto do professor */
+PS.textoMotivo = (m) => (!m || !m.motivo ? '' : m.motivo === 'outro' ? limpa(m.outro, 60) : PS.MOTIVOS_SEM_AULA[m.motivo] || '');
+const etapaDaAtrib = (atribId) => { const a = PS.atrib(atribId), t = a && PS.turma(a.turmaId); return t ? t.etapa : 'EF'; };
+/* o que a aula oferece: { naoHouve, avaliacao, motivos } (S2-11, S2-12); só leitura: nada */
+PS.opcoesSemAvanco = (L, hoje = PS.d.today()) => {
+  const P = L && PS.aulaPrincipal(L), nada = { naoHouve: false, avaliacao: false, motivos: [] };
+  if (!P || PS.marcaDaAula(P) || (PS.plano && PS.plano.soLeitura && PS.plano.soLeitura())) return nada;
+  const d = PS.lessonData(P), futuro = P.date > hoje, ei = etapaDaAtrib(P.atribId) === 'EI';
+  const motivos = futuro ? PS.MOTIVOS_FUTURO.slice() : Object.keys(PS.MOTIVOS_SEM_AULA);
+  return { naoHouve: !(d && d.status === 'done'), avaliacao: !ei, motivos, futuro };
+};
+/* as aulas de um bloco que a marca cobre: o bloco junto inteiro; separado, só a aula */
+const aulasDaMarca = (P) => { const b = PS.blocoDaAula(P); return b && b.junto ? b.ids : [P.id]; };
+const planoDaTurma = (st, id, atribId) => (temPlano(st, id, atribId) ? st.aulas[id] : null);
+const chaveSemAula = (st, origem, atribId) => { let k = `${origem}|${atribId}`, n = 1; while (st.semAula[k]) k = `${origem}|${atribId}|${n++}`; return k; };
+/* põe o plano rec na aula id; se lá houver plano de outra turma, ele vai para "Planos sem aula" (como o setLessonData) */
+const poeNaAula = (st, id, rec) => {
+  const old = st.aulas[id];
+  if (old && old.atribId && old.atribId !== rec.atribId) st.semAula[chaveSemAula(st, id, old.atribId)] = Object.assign({}, old, { origem: id });
+  st.aulas[id] = rec;
+};
+const moveDuplas = (st, de, para) => { if (st.duplas && st.duplas[de] && de !== para) { st.duplas[para] = st.duplas[de]; delete st.duplas[de]; } };
+/* PS.marcarSemAvanco(L, 'naoHouve' | 'avaliacao', { motivo, outro }, hoje): devolve { ok, empurra, andaram, semAula, motivo? }.
+   Recusa (ok: false, motivo): 'leitura', 'marcada', 'tipo', 'data' (S2-12), 'dada' (não houve numa aula dada). */
+PS.marcarSemAvanco = (L, tipo, opt = {}, hoje = PS.d.today()) => {
+  const st = PS.state, P = L && PS.aulaPrincipal(L); if (!P) return { ok: false, motivo: 'aula' };
+  if (PS.plano && PS.plano.soLeitura && PS.plano.soLeitura()) return { ok: false, motivo: 'leitura' };
+  if (PS.marcaDaAula(P)) return { ok: false, motivo: 'marcada' };
+  const ei = etapaDaAtrib(P.atribId) === 'EI';
+  if (!['naoHouve', 'avaliacao'].includes(tipo) || (tipo === 'avaliacao' && ei)) return { ok: false, motivo: 'tipo' };
+  const motivo = tipo === 'naoHouve' && PS.MOTIVOS_SEM_AULA[opt.motivo] ? opt.motivo : null;
+  if (tipo === 'naoHouve' && P.date > hoje && !PS.MOTIVOS_FUTURO.includes(motivo)) return { ok: false, motivo: 'data' };
+  const d = PS.lessonData(P);
+  if (tipo === 'naoHouve' && d && d.status === 'done') return { ok: false, motivo: 'dada' };
+  if (Object.keys(st.semAvanco || {}).length >= PS.MAX_MARCAS) return { ok: false, motivo: 'limite' };
+  const C = PS.compute(), ids = aulasDaMarca(P), ultima = C.byId[ids[ids.length - 1]] || P, n = ids.length;
+  const depois = (C.byAtrib[P.atribId] || []).filter((x) => x.p === P.p && x.k > ultima.k);
+  const empurra = !depois.some((x) => { const a = PS.lessonData(x); return a && a.status === 'done'; }); // S2-5
+  const m = { atribId: P.atribId, tipo, empurra, em: hoje, mov: [] };
+  if (motivo) m.motivo = motivo;
+  if (motivo === 'outro') { const o = limpa(opt.outro, 60); if (o) m.outro = o; }
+  if (n > 1) m.n = n;
+  let andaram = 0, semAula = 0;
+  if (empurra) {
+    if (!st.semAula) st.semAula = {};
+    // as aulas comuns depois da marcada (as marcadas antes ficam onde estão: não recebem plano nem conteúdo)
+    const F = depois.filter((x) => !x.semAvanco).map((x) => x.id);
+    const fontes = []; // [índice de destino em F, id de origem]
+    F.forEach((id, j) => { if (planoDaTurma(st, id, P.atribId)) fontes.push([j + n, id]); });
+    if (tipo === 'naoHouve' && planoDaTurma(st, P.id, P.atribId)) fontes.unshift([0, P.id]); // o plano da própria aula anda (S2-4)
+    for (let i = fontes.length - 1; i >= 0; i--) { // de trás para a frente: nenhum plano cai em cima de outro que ainda vai andar
+      const [j, de] = fontes[i], rec = st.aulas[de]; delete st.aulas[de];
+      if (j < F.length) { poeNaAula(st, F[j], rec); if (de !== P.id) moveDuplas(st, de, F[j]); m.mov.push([de, F[j]]); andaram++; }
+      else { const k = chaveSemAula(st, de, P.atribId); st.semAula[k] = Object.assign(rec, { origem: de }); m.mov.push([de, `semAula:${k}`]); semAula++; andaram++; }
+    }
+  }
+  (st.semAvanco = st.semAvanco || {})[P.id] = m;
+  PS._cache = null;
+  return { ok: true, empurra, andaram, semAula };
+};
+/* S2-6 · Desfazer: tira a marca e devolve, de trás para a frente, os planos que ainda estão onde foram parar e não foram
+   dados (e só se a aula de origem estiver livre). O que não pode voltar fica onde está. */
+PS.desfazerSemAvanco = (L) => {
+  const st = PS.state, m = PS.marcaDaAula(L); if (!m) return false;
+  if (PS.plano && PS.plano.soLeitura && PS.plano.soLeitura()) return false;
+  let voltaram = 0;
+  for (let i = (m.mov || []).length - 1; i >= 0; i--) {
+    const [de, para] = m.mov[i];
+    if (planoDaTurma(st, de, m.atribId)) continue; // a origem já tem outro plano: não troca
+    if (String(para).startsWith('semAula:')) {
+      const k = para.slice(8), rec = st.semAula && st.semAula[k];
+      if (!rec || rec.atribId !== m.atribId || rec.status === 'done') continue;
+      delete st.semAula[k]; const { origem: _o, ...r } = rec; poeNaAula(st, de, r); voltaram++;
+    } else {
+      const rec = planoDaTurma(st, para, m.atribId); if (!rec || rec.status === 'done') continue;
+      delete st.aulas[para]; poeNaAula(st, de, rec); moveDuplas(st, para, de); voltaram++;
+    }
+  }
+  delete st.semAvanco[m.id];
+  if (!Object.keys(st.semAvanco).length) delete st.semAvanco;
+  PS._cache = null;
+  return { ok: true, voltaram };
+};
+/* S2-13 · as outras aulas do mesmo dia (outras turmas e componentes), ainda sem marca e sem plano dado: a tela pergunta
+   "Marcar também as outras aulas deste dia?" com feriado, evento ou paralisação. Num bloco junto, a 1ª aula. */
+PS.MOTIVOS_DO_DIA = ['feriado', 'evento', 'paralisacao'];
+PS.OUTRAS_MARCADAS = ['feriado', 'paralisacao']; // M5: com evento, as outras aulas do dia vêm desmarcadas (um evento costuma tirar só algumas turmas)
+PS.outrasDoDia = (L) => {
+  const C = PS.compute(), P = L && PS.aulaPrincipal(L); if (!P) return [];
+  return (C.byDate[P.date] || []).filter((x) => x.atribId !== P.atribId && !PS.ehContinuacao(x) && !PS.marcaDaAula(x) && !((PS.lessonData(x) || {}).status === 'done'));
+};
+/* marca a aula e as outras escolhidas com o mesmo motivo, cada uma com a sua turma; devolve os resultados */
+PS.marcarDia = (L, opt = {}, outrasIds = [], hoje = PS.d.today()) => {
+  const r = [PS.marcarSemAvanco(L, 'naoHouve', opt, hoje)];
+  if (!r[0].ok || !PS.MOTIVOS_DO_DIA.includes(opt.motivo)) return r;
+  outrasIds.forEach((id) => { const x = PS.compute().byId[id]; if (x && x.date === L.date) r.push(PS.marcarSemAvanco(x, 'naoHouve', opt, hoje)); });
+  return r;
+};
+/* o calendário só é sugerido para um dia futuro, com feriado ou evento (S2-13) */
+PS.sugereCalendario = (L, motivo, hoje = PS.d.today()) => !!L && L.date > hoje && ['feriado', 'evento'].includes(motivo);
+/* S2-7 · fim do período, por turma: o que ficou sem aula (perdeu todas as aulas) e o que perdeu aulas, contando as
+   posições de conteúdo com e sem as marcas. Códigos (ou ids de conteúdo, nos "Outros"). O que o professor levou para o
+   período seguinte só nesta turma, ou deixou assim, não aparece. */
+const chaveDoItem = (x) => (typeof x === 'string' ? x : x && x.id);
+PS.fimDoPeriodo = (atribId, p) => {
+  const C = PS.compute(), ls = (C.byAtrib[atribId] || []).filter((L) => L.p === p), lista = PS.listaDoPeriodo(atribId, p).map(chaveDoItem), n = lista.length;
+  const out = { semAula: [], perdeu: [], eram: {} }; if (!n || !ls.length) return out;
+  const ei = eiDe(atribId), eram = out.eram, agora = {};
+  ls.forEach((L) => {
+    const c0 = lista[habSlot(L.k, L.kTotal, n, ei)]; eram[c0] = (eram[c0] || 0) + 1;
+    if (!L.semAvanco) { const c = lista[habSlot(L.q, L.kTotal, n, ei)]; agora[c] = (agora[c] || 0) + 1; }
+  });
+  const levados = new Set((((PS.state.extras || {})[atribId] || {})[p + 1]) || []), vistos = new Set(((PS.state.avisos || {}).vistos) || []);
+  lista.forEach((c) => {
+    if (!eram[c] || levados.has(c) || vistos.has(`fim|${atribId}|${p}|${c}`)) return;
+    if (!agora[c]) out.semAula.push(c); else if (agora[c] < eram[c]) out.perdeu.push({ c, eram: eram[c], agora: agora[c] });
+  });
+  return out;
+};
+/* "Levar para o 2º bimestre": sem aula em todas as turmas do grupo (ou turma com planejamento próprio), passa para o
+   começo do período seguinte no planejamento; senão, só para as turmas em que ficou sem aula (st.extras). */
+PS.levarParaProximo = (atribId, p, c) => {
+  const st = PS.state, a = PS.atrib(atribId), N = PS.compute().periods.length; if (!a || p + 1 >= N) return false;
+  const chave = PS.chavePlano(a), grupo = PS.atribsDoPlano(chave), sem = grupo.filter((x) => PS.fimDoPeriodo(x.id, p).semAula.includes(c));
+  if (!sem.some((x) => x.id === atribId)) return false;
+  if (sem.length === grupo.length) { // um "mover" comum, no planejamento (S1-3). Se veio de extras, segue por extras
+    if (PS.ehOutro(a)) { const f = PS.acharItem(atribId, c); if (f && f.p === p) { PS._cache = null; return PS.moverItem(atribId, c, { periodo: p + 1 }); } }
+    else { const pl = PS.planFor(atribId), i = (pl.periodos[p] || []).indexOf(c); if (i >= 0 && pl.periodos[p + 1]) { pl.periodos[p].splice(i, 1); pl.periodos[p + 1].unshift(c); PS._cache = null; return true; } }
+  }
+  sem.forEach((x) => { const e = ((st.extras = st.extras || {})[x.id] = st.extras[x.id] || {}); e[p + 1] = [c, ...(e[p + 1] || []).filter((y) => y !== c)]; });
+  PS._cache = null;
+  return true;
+};
+/* "Deixar assim": o aviso some e a habilidade vai para "Não trabalhadas" (avisos.vistos) */
+PS.deixarAssim = (atribId, p, c) => {
+  const st = PS.state, k = `fim|${atribId}|${p}|${c}`; st.avisos = st.avisos || {};
+  st.avisos.vistos = [...new Set([...(st.avisos.vistos || []), k])]; return true;
+};
+/* "Não trabalhadas": as que o professor deixou assim e as que ficaram sem aula no último período. [{ c, p }] */
+PS.naoTrabalhadas = (atribId) => {
+  const N = PS.compute().periods.length, out = [];
+  ((PS.state.avisos || {}).vistos || []).forEach((k) => { const [f, id, p, ...c] = k.split('|'); if (f === 'fim' && id === atribId) out.push({ c: c.join('|'), p: Number(p) }); });
+  PS.fimDoPeriodo(atribId, N - 1).semAula.forEach((c) => out.push({ c, p: N - 1 }));
+  return out;
+};
+/* marcas cuja aula sumiu (grade ou calendário mudou): a tela mostra em "Planos sem aula", com o motivo */
+PS.marcasSemAula = () => {
+  const C = PS.compute();
+  return Object.entries(PS.state.semAvanco || {}).filter(([id, m]) => !C.byId[id] || C.byId[id].atribId !== m.atribId).map(([id, m]) => Object.assign({ id }, m));
 };
 /* C1 · conteúdos relacionados às habilidades do Médio (07, seção 1). Dado fixo do app, como a BNCC, em
    assets/js/conteudos-em.js (PS.CONTEUDOS_EM); nada vai para o documento do professor. NÃO é texto oficial:
@@ -1343,7 +1788,7 @@ PS.sugestaoTema = (L) => {
   const c = PS.habPrincipal(L), it = c && PS.B && PS.B.byCode[c]; return it ? PS.temaDe(it, a && a.comp) : '';
 };
 PS.marcarDada = (L, tema, hoje = PS.d.today()) => {
-  if (!PS.faseDaAula(L, hoje).podeDar) return false;
+  const f = PS.faseDaAula(L, hoje); if (!f.podeDar || f.status === 'naoHouve') return false;
   const eraAuto = !PS.lessonData(L), a = PS.materializar(L), t = String(tema || '').trim().slice(0, 20000);
   if (t && (eraAuto || !String(a.tema || '').trim())) a.tema = t; // o tema do rascunho do ProfSimple cede ao que o professor disse
   return PS.mudarFase(L, 'dada', hoje);
@@ -1382,7 +1827,8 @@ PS.setPrefsFolha = (atribId, mud) => {
   if (['aula', 'dia'].includes(mud.coluna)) st.folha.coluna[atribId] = mud.coluna;
   if (mud.linhas !== undefined) st.folha.linhas[a.turmaId] = Math.max(PS.FOLHA.minLinhas, Math.min(PS.FOLHA.maxLinhas, Math.round(Number(mud.linhas)) || PS.FOLHA.linhas));
 };
-/* folha de um período: colunas (datas), páginas de até FOLHA.porPagina colunas e linhas (as do professor + 3) */
+/* folha de um período: colunas (datas), páginas de até FOLHA.porPagina colunas e linhas (as do professor + 3).
+   S2-10: a coluna da aula que não houve vem com naoHouve (hachurada); "previstas: 38 (2 não houve aula)" = previstas − naoHouve */
 PS.folhaChamada = (atribId, p, opt = {}) => {
   const C = PS.compute(), pr = C.periods[p], a = PS.atrib(atribId), pf = PS.prefsFolha(atribId);
   const coluna = opt.coluna || pf.coluna, linhas = opt.linhas || pf.linhas, porPagina = opt.porPagina || PS.FOLHA.porPagina;
@@ -1390,30 +1836,39 @@ PS.folhaChamada = (atribId, p, opt = {}) => {
   const atribs = coluna === 'dia' && a ? PS.state.atribs.filter((x) => x.turmaId === a.turmaId).map((x) => x.id) : [atribId];
   if (coluna === 'dia') {
     const dias = new Set();
-    atribs.forEach((id) => (C.byAtrib[id] || []).forEach((L) => { if (L.p === p) dias.add(L.date); }));
-    colunas = [...dias].sort().map((date) => ({ date, n: 1, noDia: 1 }));
+    const houve = {}; // S2-10: o dia fica hachurado só se nenhuma aula da turma aconteceu
+    atribs.forEach((id) => (C.byAtrib[id] || []).forEach((L) => { if (L.p !== p) return; dias.add(L.date); if (!(L.semAvanco === 'naoHouve')) houve[L.date] = true; }));
+    colunas = [...dias].sort().map((date) => Object.assign({ date, n: 1, noDia: 1 }, houve[date] ? {} : { naoHouve: true }));
   } else {
     const ls = (C.byAtrib[atribId] || []).filter((L) => L.p === p), noDia = {}, vez = {};
     ls.forEach((L) => { noDia[L.date] = (noDia[L.date] || 0) + 1; });
-    colunas = ls.map((L) => ({ date: L.date, n: (vez[L.date] = (vez[L.date] || 0) + 1), noDia: noDia[L.date] }));
+    colunas = ls.map((L) => Object.assign({ date: L.date, n: (vez[L.date] = (vez[L.date] || 0) + 1), noDia: noDia[L.date] }, L.semAvanco === 'naoHouve' ? { naoHouve: true } : {}));
   }
   // páginas equilibradas (52 aulas → 18 + 17 + 17, não 24 + 24 + 4); as colunas que sobram ficam em branco, para reposição
   const nPag = Math.max(1, Math.ceil(colunas.length / porPagina)), tam = Math.ceil(colunas.length / nPag) || porPagina, paginas = [];
   for (let i = 0; i < colunas.length; i += tam) paginas.push(colunas.slice(i, i + tam));
   if (!paginas.length) paginas.push([]);
   return { atribId, atribs, p, periodo: pr ? pr.nome : '', inicio: pr ? pr.inicio : null, fim: pr ? pr.fim : null, coluna, colunas,
-    previstas: colunas.length, paginas, porPagina, linhas, extras: PS.FOLHA.extras, totalLinhas: linhas + PS.FOLHA.extras };
+    previstas: colunas.length, naoHouve: colunas.filter((c) => c.naoHouve).length, paginas, porPagina, linhas, extras: PS.FOLHA.extras, totalLinhas: linhas + PS.FOLHA.extras };
 };
 /* diário: as aulas marcadas como dadas, na data da aula. Por aula (diarioDado) ou por dia (diarioPorDia: aula dupla
    vira uma linha com aulas = 2). resumoDiario: previstas, dadas e as aulas que já passaram sem registro. */
 PS.diarioDado = (atribId) => (PS.compute().byAtrib[atribId] || [])
-  .filter((L) => PS.faseDaAula(L).status === 'done')
-  .map((L) => { const a = PS.lessonData(L); return { id: L.id, date: L.date, time: L.time, p: L.p, tema: a.tema || '', habs: (a.habs || []).slice(), obs: a.obs || '' }; });
+  .filter((L) => ['done', 'naoHouve'].includes(PS.faseDaAula(L).status))
+  .map((L) => {
+    const m = PS.marcaDaAula(L);
+    if (m && m.tipo === 'naoHouve') return { id: L.id, date: L.date, time: L.time, p: L.p, naoHouve: true, motivo: PS.textoMotivo(m), tema: '', habs: [], obs: '' }; // S2-9: sem tema e sem habilidades
+    const a = PS.lessonData(L); return { id: L.id, date: L.date, time: L.time, p: L.p, tema: a.tema || '', habs: (a.habs || []).slice(), obs: a.obs || '', avaliacao: !!(m && m.tipo === 'avaliacao') };
+  });
 PS.diarioPorDia = (atribId) => {
   const out = [], rel = PS.ehOutro(PS.atrib(atribId)); // B1: as habilidades de um componente "Outros" são só relacionadas
   PS.diarioDado(atribId).forEach((x) => {
     let d = out[out.length - 1];
-    if (!d || d.date !== x.date) out.push(d = { date: x.date, p: x.p, aulas: 0, ids: [], temas: [], habs: [], obs: [], relacionadas: rel });
+    if (x.naoHouve) { // S2-9: uma linha "Não houve aula (motivo)" por dia
+      if (!d || d.date !== x.date || !d.naoHouve) out.push(d = { date: x.date, p: x.p, aulas: 0, ids: [], temas: [], habs: [], obs: [], relacionadas: rel, naoHouve: true, motivo: x.motivo });
+      d.aulas++; d.ids.push(x.id); return;
+    }
+    if (!d || d.date !== x.date || d.naoHouve) out.push(d = { date: x.date, p: x.p, aulas: 0, ids: [], temas: [], habs: [], obs: [], relacionadas: rel });
     d.aulas++; d.ids.push(x.id);
     if (x.tema.trim() && !d.temas.includes(x.tema.trim())) d.temas.push(x.tema.trim());
     x.habs.forEach((c) => { if (!d.habs.includes(c)) d.habs.push(c); });
@@ -1429,12 +1884,12 @@ PS.diarioPorDia = (atribId) => {
 };
 PS.resumoDiario = (atribId, hoje = PS.d.today(), p = null) => {
   const ls = (PS.compute().byAtrib[atribId] || []).filter((L) => p === null || L.p === p);
-  const st = (L) => PS.faseDaAula(L, hoje).status;
-  const semRegistro = [...new Set(ls.filter((L) => L.date < hoje && st(L) !== 'done').map((L) => L.date))];
-  return { previstas: ls.length, dadas: ls.filter((L) => st(L) === 'done').length, semRegistro };
+  const st = (L) => PS.faseDaAula(L, hoje).status, sem = ls.filter((L) => L.date < hoje && !['done', 'naoHouve'].includes(st(L))); // S2-9: "não houve" conta como registrada
+  return { previstas: ls.length, dadas: ls.filter((L) => st(L) === 'done').length, naoHouve: ls.filter((L) => st(L) === 'naoHouve').length, aRegistrar: sem.length, semRegistro: [...new Set(sem.map((L) => L.date))] };
 };
 /* "Copiar o dia": data · conteúdo · códigos, para colar no diário digital da rede */
-PS.textoDoDia = (d) => [PS.d.fmt(d.date), d.temas.join('; '), d.habs.length ? d.habs.join(', ') + (d.relacionadas ? ' (relacionadas)' : '') : ''].filter(Boolean).join(' · ');
+PS.textoDoDia = (d) => (d.naoHouve ? `${PS.d.fmt(d.date)} · Não houve aula${d.motivo ? ` (${d.motivo})` : ''}` // S2-9
+  : [PS.d.fmt(d.date), d.temas.join('; '), d.habs.length ? d.habs.join(', ') + (d.relacionadas ? ' (relacionadas)' : '') : ''].filter(Boolean).join(' · '));
 
 /* frase do Início (Pedagógico 06, 1.3): aparece até o professor ter o 1º plano de aula (rascunho ou escrito por ele) */
 PS.temAlgumPlano = () => Object.values(PS.state.aulas || {}).some((a) => a && PS.STATUS[a.status] && a.status !== 'none');
@@ -1529,7 +1984,10 @@ PS.textosAula = (etapa) => {
       colunas: 'Colunas', porAula: `Uma por ${T.aula}`, porDia: 'Uma por dia',
       linhas: 'Linhas para os nomes',
       linhasAjuda: `Mais ${PS.FOLHA.extras} linhas em branco no fim, para quem chegar durante o período. Só o número: nenhum nome fica no app.`,
-      previstas: (fo) => (fo.coluna === 'dia' ? `Dias previstos no período: ${fo.previstas} · Dias com ${T.aula}: ________` : `${T.Aulas} previstas no período: ${fo.previstas} · ${T.Aulas} ${dadas}: ________`),
+      previstas: (fo) => { // S2-10 (Pedagógico 12, A3): "previstas" é o total da grade e do calendário; as que não houve vêm à parte
+        if (fo.coluna === 'dia') return `Dias previstos no período: ${fo.previstas}${fo.naoHouve ? ` · Dias sem ${T.aula}: ${fo.naoHouve}` : ''} · Dias com ${T.aula}: ________`;
+        return `${T.Aulas} previstas no período: ${fo.previstas}${fo.naoHouve ? ` · ${ei ? 'Não houve a proposta' : 'Não houve aula'}: ${fo.naoHouve}` : ''} · ${T.Aulas} ${dadas}: ________`; },
+      naoHouve: ei ? 'não houve a proposta' : 'não houve aula', // cabeçalho da coluna hachurada: "12/03 · não houve aula"
       aviso: 'Folha de apoio do professor. O registro oficial é o diário da sua escola.',
       resumo: (fo) => `${fo.previstas} ${fo.coluna === 'dia' ? (fo.previstas === 1 ? 'dia' : 'dias') : (fo.previstas === 1 ? T.aula : T.aulas)}${fo.paginas.length > 1 ? ` · ${fo.paginas.length} folhas` : ''}`,
     },
@@ -1540,13 +1998,76 @@ PS.textosAula = (etapa) => {
       vazio: ei ? 'Nenhuma proposta marcada como realizada ainda. Quando você marcar, ela aparece aqui.' : 'Nenhuma aula marcada como dada ainda. Quando você marcar uma aula como dada, ela aparece aqui.',
       cols: ei ? ['Data', 'Proposta', 'Campos de experiência', 'Objetivos da BNCC', 'Observações do grupo'] : ['Data', 'Aulas', 'Conteúdo desenvolvido', 'Habilidades da BNCC', 'Observações'],
       aulas: (n, seguidas = true) => (n === 2 && seguidas && !ei ? '2 (aula dupla)' : String(n)),
-      resumo: (r) => `${T.Aulas} previstas: ${r.previstas} · ${T.Aulas} ${dadas}: ${r.dadas}`,
+      resumo: (r) => `${r.previstas} ${T.aulas} previstas · ${r.dadas} ${dadas}${r.naoHouve ? ` · ${r.naoHouve} ${ei ? 'não houve a proposta' : 'não houve aula'}` : ''}${r.aRegistrar ? ` · ${r.aRegistrar} a registrar` : ''}`, // S2-9 (Pedagógico 12, A1)
       semRegistro: `${T.Aulas} sem registro`,
       semRegistroAjuda: `Já passaram e não foram marcadas como ${dadas}: esquecimento, ou ${ei ? 'a proposta' : 'a aula'} não aconteceu e pode precisar de reposição.`,
       copiar: 'Copiar o dia',
       copiado: 'Copiado. Cole no diário da sua escola.',
+      naoHouve: (motivo) => `${ei ? 'Não houve a proposta' : 'Não houve aula'}${motivo ? ` (${motivo})` : ''}`, // S2-9
+      dicaReposicao: ei ? 'Dias sem atendimento podem precisar de reposição. Combine com a coordenação. A Educação Infantil tem no mínimo 200 dias e 800 horas por ano (LDB, art. 31, II).' : 'Aulas que não aconteceram podem precisar de reposição. A carga horária mínima é da escola (LDB, art. 24, I).',
+    },
+    // S1 · planejamento por série (Pedagógico 10, S1-2 a S1-6, S1-13, S1-16)
+    s1: { // A5 (Pedagógico 12): artigo pelo nome livre da turma e da escola (PS.artTurma, PS.daEscola)
+      vale: (nomes) => (nomes.length === 1 ? `só para ${PS.artTurma(nomes[0])}` : `vale para ${PS.listaNomes(nomes.map((n) => PS.artTurma(n)))}`),
+      proprio: 'Esta turma usa um planejamento próprio',
+      proprioDe: (turma) => `planejamento próprio ${PS.artTurma(turma, 'de')}`,
+      voltar: 'Voltar a usar o planejamento da série',
+      voltarConfirma: (turma) => `O planejamento próprio ${PS.artTurma(turma, 'de')} será trocado pelo da série. Os planos de aula e as aulas dadas não mudam.`,
+      unificarUsando: (turma) => `Unificar usando o ${PS.artTurma(turma, 'de')}`,
+      usarTambem: (outras) => `Usar este planejamento também ${PS.listaNomes(outras.map((n) => PS.artTurma(n, 'em')))}`, // M1
+      unificarConfirma: (turma, nomes, substituidos = []) => `O planejamento ${PS.artTurma(turma, 'de')} passa a valer para ${PS.listaNomes(nomes.map((n) => PS.artTurma(n)))}.${substituidos.length ? ` O planejamento usado até agora ${PS.listaNomes(substituidos.map((n) => PS.artTurma(n, 'em')))} será substituído.` : ''} Os planos de aula e as aulas dadas não mudam.`, // M2
+      manter: 'Manter separados',
+      conversao: (nomes) => `${PS.listaNomes(nomes.map((n) => PS.artTurma(n)), true)} tinham planejamentos diferentes e continuam separados.`,
+      ritmo: (x) => `${PS.inicial(PS.artTurma(x.mais))} tem ${x.nMais} ${T.aulas} no ano e ${PS.artTurma(x.menos)} tem ${x.nMenos}. Se o ritmo for muito diferente, use um planejamento próprio ${PS.artTurma(x.menos, 'em')}.`,
+      trabalhada: (lista) => `Já trabalhada ${PS.listaNomes(lista.map((x) => `${PS.artTurma(x.turma, 'em')} (${x.n} ${x.n === 1 ? `${T.aula} ${dada}` : `${T.aulas} ${dadas}`})`))}`,
+      porTurma: (turma, n, feito, eram) => `${turma}: ${n ? `${n} ${n === 1 ? T.aula : T.aulas}` : `sem ${T.aula}`}${eram ? ` (eram ${eram})` : ''}${feito ? ' ✓' : ''}`,
+      trabalhadasTurma: (turma, n, total) => `${turma}: ${n} de ${total}`, // A2
+      usarPlano: (turma) => `Usar o plano ${PS.artTurma(turma, 'de')}`,
+      usarConfirma: (turma) => `Esta ${T.aula} já tem um plano salvo. Trocar pelo plano ${PS.artTurma(turma, 'de')}? O plano atual será substituído.`, // B4
+      usou: (turma) => `Plano ${PS.artTurma(turma, 'de')} copiado como rascunho, sem as observações.`,
+      escolaConfirma: (turma, anoKey, escola) => `${PS.inicial(PS.artTurma(turma))} vai usar o planejamento ${PS.doAno(anoKey)} ${PS.daEscola(escola)}. Os planos de aula e as aulas dadas não mudam.`,
+      escolaConfirmaSem: (turma, anoKey) => `${PS.inicial(PS.artTurma(turma))} vai usar o planejamento ${PS.doAno(anoKey)} das turmas sem escola. Os planos de aula e as aulas dadas não mudam.`,
+    },
+    // S2 · aula que não aconteceu e aula de avaliação (Pedagógico 10, S2-1 a S2-13)
+    s2: {
+      naoHouve: ei ? 'Não houve a proposta' : 'Não houve aula',
+      selo: ei ? 'Não houve' : 'Não houve aula',
+      avaliacao: ei ? '' : 'Aula de avaliação', seloAvaliacao: 'Avaliação', // a Infantil não tem aula de avaliação (LDB, art. 31, I)
+      motivo: 'Motivo (opcional)', outroPh: 'Até 60 caracteres',
+      outras: `Marcar também as outras ${T.aulas} deste dia?`, // M5: a lista fica só nas caixas
+      passa: (turma) => (ei ? 'O que estava planejado para esta proposta passa para a próxima proposta desta turma.' : `O conteúdo desta aula passa para a próxima aula ${PS.artTurma(turma, 'de')}.`),
+      foiPara: (d) => `O plano foi para a ${T.aula} de ${f(d)}`,
+      foiParaSemAula: ei ? 'A proposta ficou guardada no fim da tela de Propostas.' : 'O plano foi para "Planos sem aula".',
+      marcada: (turma, tipo, n, outras = 0) => (ei // M3 e M4
+        ? `Proposta marcada: ${tipo}.${n ? ` ${n === 1 ? 'A proposta seguinte passou' : `As ${n} propostas seguintes passaram`} uma para a frente.` : ''}`
+        : `Aula ${PS.artTurma(turma, 'de')} marcada: ${tipo}.${n ? ` ${n === 1 ? 'O plano seguinte passou' : `Os ${n} planos seguintes passaram`} uma aula para a frente.` : ''}`)
+        + (outras ? ` ${PS.textosAula(etapa).s2.tambem(outras)}` : ''),
+      tambem: (outras) => `Também ${outras === 1 ? `marcada: 1 ${T.aula}` : `marcadas: ${outras} ${T.aulas}`} deste dia.`,
+      semEmpurrar: ei ? 'As propostas depois desta já foram realizadas, então o conteúdo não foi empurrado.' : 'As aulas depois desta já foram dadas, então o conteúdo não foi empurrado.',
+      calendario: 'Marcar no calendário',
+      ficouSemAula: (turma, varias) => (ei ? `${varias ? `${turma}: e` : 'E'}ste objetivo não teve proposta neste período.` : `${turma}: ficou sem ${T.aula}`), // M4
+      levar: (periodo) => `Levar para o ${periodo}`,
+      deixar: 'Deixar assim',
+      naoTrabalhadas: 'Não trabalhadas no ano',
+      reposicao: (outro) => (ei ? 'Os objetivos voltam ao longo do ano, nas brincadeiras e na rotina. Se quiser, leve-os para o planejamento do próximo ano.' : `Combine com a coordenação como retomar ${outro ? 'estes conteúdos' : 'estas habilidades'}, por exemplo no começo do próximo ano.`), // A4
     },
   };
+};
+/* A5 (Pedagógico 12) · artigo com o nome livre da turma: "o 6º A", "do 601", "da Turma Girassol", "na turma Pré II".
+   "o" só quando o nome começa com número; se já começa com "Turma", sem repetir a palavra. prep: '', 'de', 'em', 'a'. */
+PS.artTurma = (nome, prep = '') => {
+  const n = String(nome || '').trim(), num = /^\d/.test(n), corpo = num || /^turma\b/i.test(n) ? n : `turma ${n}`, o = num;
+  const pre = { '': o ? 'o' : 'a', de: o ? 'do' : 'da', em: o ? 'no' : 'na', a: o ? 'ao' : 'à' }[prep];
+  return `${pre} ${corpo}`;
+};
+PS.daEscola = (nome) => `da escola “${String(nome || '').trim()}”`;
+/* "do 6º ano", "da 1ª série", "de Crianças pequenas" */
+PS.doAno = (key) => `${key.startsWith('EF') ? 'do' : key.startsWith('EM') ? 'da' : 'de'} ${PS.anoLabel(key)}`;
+PS.inicial = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+/* "6º A", "6º A e 6º B", "6º A, 6º B e 6º C" (inicial: maiúscula no começo, para abrir a frase) */
+PS.listaNomes = (l, inicial = false) => {
+  const x = (l || []).filter(Boolean), s = x.length <= 1 ? (x[0] || '') : `${x.slice(0, -1).join(', ')} e ${x[x.length - 1]}`;
+  return inicial && s ? s[0].toUpperCase() + s.slice(1) : s;
 };
 
 /* ---------- rascunho de plano de aula (regras, sem IA) ---------- */
@@ -1603,8 +2124,8 @@ PS.draft = (L, codes) => {
   const st = PS.state, a = PS.atrib(L.atribId), t = PS.turma(a.turmaId), g = PS.compGroup(a.comp);
   const its = codes.map((c) => PS.B.byCode[c]).filter(Boolean);
   if (t.etapa === 'EI') { // proposta de experiência: sem minutos, sem pergunta de saída e sem retomada; a fase vem da vez do objetivo (08, seção 7)
-    const lista = PS.planFor(a.id).periodos[L.p] || [], n = lista.length;
-    return n ? PS.propostaEIProgressiva(its, t.ano, Math.floor(L.k / n), PS.vezesNoPeriodo(L.k, L.kTotal, n)) : PS.propostaEI(its, t.ano, 0);
+    const lista = PS.listaDoPeriodo(a.id, L.p), n = lista.length, q = PS.posConteudo(L); // S2-3: a posição de conteúdo
+    return n ? PS.propostaEIProgressiva(its, t.ano, Math.floor(q / n), PS.vezesNoPeriodo(q, L.kTotal, n)) : PS.propostaEI(its, t.ano, 0);
   }
   /* M9 (08, seções 2 e 5): a posição "aula X de Y desta habilidade" escolhe o momento. Sem posição (habilidade fora do
      planejamento do período, ou o plano com outra habilidade principal): aula única, como antes. Aula dupla junta: cada
@@ -1620,9 +2141,9 @@ PS.draft = (L, codes) => {
 const rascunhoNaPosicao = (L, b, base, prog, o) => {
   if (b && b.junto) {
     const C = PS.compute();
-    return PS.rascunhoBloco(b.ids.map((id, i) => Object.assign({}, base, { k: i === 0 ? L.k : (C.byId[id] || L).k, pos: prog ? o.pos + i : 1, total: prog ? o.total : 1 })));
+    return PS.rascunhoBloco(b.ids.map((id, i) => Object.assign({}, base, { k: PS.posConteudo(i === 0 ? L : (C.byId[id] || L)), pos: prog ? o.pos + i : 1, total: prog ? o.total : 1 })));
   }
-  return PS.rascunhoProgressivo(Object.assign({}, base, { k: L.k, pos: prog ? o.pos : 1, total: prog ? o.total : 1 }));
+  return PS.rascunhoProgressivo(Object.assign({}, base, { k: PS.posConteudo(L), pos: prog ? o.pos : 1, total: prog ? o.total : 1 }));
 };
 /* B1 · rascunho de um componente "Outros" (07, seção 4.2, item 3; 08, seção 13): tema = o conteúdo do professor; objetivos =
    "Defina o que os estudantes devem aprender nesta aula."; sequência com as estratégias do grupo da área (sem área: Humanas).

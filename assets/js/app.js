@@ -159,8 +159,19 @@
   /* ---------- helpers de UI ---------- */
   const statusBadge = (s, T = PS.termos('EF')) => `<span class="badge ${PS.STATUS[s][1]}">${T.status[s]}</span>`;
   const lessonCodes = (L) => { const a = PS.lessonData(L); return a && a.habs && a.habs.length ? a.habs : PS.suggest(L); };
+  /* S2 · selo da aula: "Não houve aula" (cinza, b-skip) no lugar da fase; a aula de avaliação mantém a fase e ganha o selo */
+  const X2 = (L) => PS.textosAula(etapaDe(L.atribId)).s2;
+  const badgeAula = (L, T = TA(L.atribId)) => {
+    const m = PS.marcaDaAula(L);
+    if (m && m.tipo === 'naoHouve') return `<span class="badge b-skip">${X2(L).selo}</span>`;
+    return `${statusBadge(PS.lessonStatus(L), T)}${m ? ` <span class="badge b-aval">${X2(L).seloAvaliacao}</span>` : ''}`;
+  };
+  const nomeT = (a) => PS.nomeTurma(PS.turma(a.turmaId));
   const lessonTitle = (L) => {
+    const m = PS.marcaDaAula(L);
+    if (m && m.tipo === 'naoHouve') return PS.textosAula(etapaDe(L.atribId)).diario.naoHouve(PS.textoMotivo(m)); // S2
     const a = PS.lessonData(L);
+    if (m && !(a && a.tema)) return X2(L).avaliacao;
     if (a && a.tema) return a.tema;
     const r = !a && PS.rascunhoAuto(L); // aula criada pelo ProfSimple: o tema do rascunho (só das aulas que aparecem)
     if (r && r.tema) return PS.ehOutro(PS.atrib(L.atribId)) ? r.tema : `${r.habs[0]} · ${r.tema}`;
@@ -210,7 +221,8 @@
     const done = C.lessons.filter((L) => PS.lessonStatus(L) === 'done').length;
     const temPlano = PS.temAlgumPlano(); // a frase do planejamento some depois do 1º plano (rascunho ou escrito)
     let planned = 0, worked = 0;
-    st.atribs.filter((a) => !PS.ehOutro(a)).forEach((a) => { planned += PS.planFor(a.id).periodos.flat().length; worked += PS.workedCodes(a.id).size; }); // B1: "Outros" não tem habilidade da BNCC
+    const vistosPl = new Set(); // S1: cada planejamento conta uma vez; trabalhadas = as de qualquer turma dele
+    st.atribs.filter((a) => !PS.ehOutro(a)).forEach((a) => { const k = PS.chavePlano(a); if (vistosPl.has(k)) return; vistosPl.add(k); const g = PS.atribsDoPlano(k); planned += PS.planFor(a.id).periodos.flat().length; worked += new Set(g.flatMap((x) => [...PS.workedCodes(x.id)])).size; }); // B1: "Outros" não tem habilidade da BNCC
     const perWeek = Object.keys(st.grade).length;
     const startsIn = D.diff(today, p.inicio);
     const sub = startsIn > 0 ? `Seu ano letivo começa em <b>${startsIn} dias</b> (${D.fmtY(p.inicio)}). Ótimo momento para deixar tudo pronto.` : `Hoje é ${D.fmtDay(today)} · ${periodLabel(C.info[fd]?.p ?? 0)}.`;
@@ -236,7 +248,7 @@
       ${PS.cloud.bannerHTML()}
       <div class="grid-4">
         <div class="card stat"><div class="stat-l">${T.Aulas} no ano</div><div class="stat-v">${total} <small>· ${perWeek}/semana</small></div><div class="bar"><i style="width:${total ? Math.round((done / total) * 100) : 0}%"></i></div><div class="muted" style="font-size:12.5px;margin-top:6px">${done} ${ei ? 'realizadas' : 'dadas'} até agora</div></div>
-        <div class="card stat"><div class="stat-l">${ei ? 'Propostas prontas' : 'Aulas com plano pronto'}</div><div class="stat-v">${ready} <small>de ${total}</small></div><div class="bar giz"><i style="width:${total ? Math.round((ready / total) * 100) : 0}%"></i></div></div>
+        <div class="card stat"><div class="stat-l">${ei ? 'Propostas marcadas como prontas' : 'Aulas marcadas como prontas'}</div><div class="stat-v">${ready} <small>de ${total}</small></div><div class="bar giz"><i style="width:${total ? Math.round((ready / total) * 100) : 0}%"></i></div></div>
         <div class="card stat"><div class="stat-l">${ei ? 'Objetivos da BNCC trabalhados' : 'Habilidades da BNCC trabalhadas'}</div><div class="stat-v">${worked} <small>de ${planned}</small></div><div class="bar coral"><i style="width:${planned ? Math.round((worked / planned) * 100) : 0}%"></i></div></div>
         <div class="card stat"><div class="stat-l">Dias letivos previstos</div><div class="stat-v">${C.days.length} <small>/ 200 da LDB</small></div><div class="bar"><i style="width:${Math.min(100, Math.round((C.days.length / 200) * 100))}%"></i></div></div>
       </div>
@@ -245,7 +257,7 @@
           ${next.length ? next.map((L) => { const a = PS.atrib(L.atribId), c = PS.color(a); return `<div class="lesson-row" data-act="open-lesson" data-id="${L.id}">
             <div class="lr-time"><b>${D.fmtDay(L.date)}</b>${L.time.split('–')[0]}</div>
             <div><div class="lr-t"><span class="swatch" style="background:${c.bar};margin-right:6px"></span>${esc(PS.atribLabel(a))}</div><div class="lr-d">${esc(lessonTitle(L))}</div><div class="lr-o">${esc(origemCurta(L))}</div></div>
-            ${statusBadge(PS.lessonStatus(L), TA(a))}</div>`; }).join('') : `<p class="muted">Nenhuma ${T.aula} encontrada. Confira sua grade e o calendário.</p>`}
+            ${badgeAula(L, TA(a))}</div>`; }).join('') : `<p class="muted">Nenhuma ${T.aula} encontrada. Confira sua grade e o calendário.</p>`}
         </div>
         <div style="display:flex;flex-direction:column;gap:16px">
           <div class="card card-pad"><h3>Seus primeiros passos</h3><div class="muted" style="font-size:13px;margin-bottom:10px">Na ordem do que mais te preocupa</div>
@@ -280,72 +292,135 @@
   }
 
   /* ---------- Planejamento ---------- */
+  /* S1 · as abas são os planejamentos (da série, com a escola quando há turmas de escolas diferentes, ou próprio da turma) */
+  const planosDaTela = () => { const vistos = new Map(); PS.state.atribs.forEach((a) => { const k = PS.chavePlano(a); if (!vistos.has(k)) vistos.set(k, a); }); return [...vistos.keys()].map((chave) => ({ chave, atribs: PS.atribsDoPlano(chave) })); };
+  const rotuloPlano = (atribs) => {
+    const a = atribs[0], t = PS.turma(a.turmaId), comp = PS.ehOutro(a) ? PS.nomeAtrib(a) : PS.compNome(a.comp);
+    if (a.planoProprio) return `${comp} · ${nomeT(a)}`;
+    const e = PS.escolasDiferentes() && t.escolaId && PS.escola(t.escolaId);
+    return `${comp} · ${PS.anoLabel(t.anoKey)}${e ? ` · ${e.nome}` : ''}`;
+  };
+  /* turmas do planejamento: aulas no ano, "Esta turma usa um planejamento próprio", unificar; avisos da conversão e do ritmo */
+  function planoTurmasHTML(a, grupo, C, X1) {
+    const st = PS.state, serie = PS.chaveSerie(a), daSerie = PS.atribsDoPlano(serie);
+    const n = (x) => (C.byAtrib[x.id] || []).length, T = TA(a);
+    const linhas = grupo.map((x) => `<div class="pt-row"><span class="swatch" style="background:${PS.color(x).bar}"></span><b>${esc(nomeT(x))}</b><span class="muted">${n(x)} ${T.aulas} no ano</span>
+      ${grupo.length > 1 || x.planoProprio ? `<label class="pt-proprio"><input type="checkbox" data-proprio="${x.id}" ${x.planoProprio ? 'checked' : ''}><span>${X1.proprio}</span></label>` : ''}</div>`).join('');
+    const unif = a.planoProprio && daSerie.length ? `<button type="button" class="btn btn-ghost btn-sm" data-act="unificar" data-id="${a.id}">${esc(X1.usarTambem(daSerie.map(nomeT)))}</button>` : '';
+    const av = ((st.avisos || {}).conversao || []).find((x) => x.chave === serie && x.atribs.some((id) => grupo.some((g) => g.id === id)));
+    const conv = av ? `<div class="callout plano-aviso conv-aviso"><span>ℹ️</span><span>${esc(X1.conversao(av.atribs.map((id) => nomeT(PS.atrib(id)))))}<span class="conv-acts">${av.atribs.map((id) => `<button type="button" class="btn btn-ghost btn-sm" data-act="unificar" data-id="${id}" data-ids="${av.atribs.join(',')}">${esc(X1.unificarUsando(nomeT(PS.atrib(id))))}</button>`).join('')}<button type="button" class="btn btn-ghost btn-sm" data-act="manter-separados" data-chave="${esc(serie)}">${X1.manter}</button></span></span></div>` : '';
+    const r = grupo.length > 1 ? PS.avisoRitmo(PS.chavePlano(a)) : null;
+    const ritmo = r ? `<div class="callout plano-aviso ritmo-aviso"><span>⚖️</span><span>${esc(X1.ritmo({ mais: nomeT(r.mais), nMais: r.nMais, menos: nomeT(r.menos), nMenos: r.nMenos }))}</span></div>` : '';
+    return `${conv}${ritmo}<div class="card card-pad plano-turmas">${linhas}${unif ? `<div class="pt-acts">${unif}</div>` : ''}</div>`;
+  }
+  /* S2-7 · o que ficou sem aula no período, por turma: "Levar para o 2º bimestre" (fora do último) e "Deixar assim" */
+  function fimHTML(grupo, pr, C, outro) {
+    const X2p = PS.textosAula(etapaDe(grupo[0])).s2, prox = C.periods[pr.i + 1];
+    const itens = grupo.flatMap((x) => PS.fimDoPeriodo(x.id, pr.i).semAula.map((c) => ({ x, c })));
+    if (!itens.length) return '';
+    const nome = (x, c) => { if (!outro) return `<span class="code hab-code">${esc(c)}</span>`; const f = PS.acharItem(x.id, c); return `<span class="fim-txt">${esc(f ? f.item.texto : c)}</span>`; };
+    return `<div class="fim-periodo">${itens.map(({ x, c }) => `<div class="fim-item">${nome(x, c)} · <span>${esc(X2p.ficouSemAula(nomeT(x), grupo.length > 1))}</span>
+      <span class="fim-acts">${prox ? `<button type="button" class="linkbtn" data-act="fim-levar" data-id="${x.id}" data-p="${pr.i}" data-c="${esc(c)}">${X2p.levar(prox.nome)}</button>` : ''}<button type="button" class="linkbtn" data-act="fim-deixar" data-id="${x.id}" data-p="${pr.i}" data-c="${esc(c)}">${X2p.deixar}</button></span></div>`).join('')}</div>`;
+  }
+  /* "Não trabalhadas no ano" (S2-7): o que o professor deixou assim e o que ficou sem aula no último período */
+  function naoTrabalhadasHTML(grupo, outro) {
+    const X2p = PS.textosAula(etapaDe(grupo[0])).s2;
+    const l = grupo.flatMap((x) => PS.naoTrabalhadas(x.id).map((y) => Object.assign({ x }, y)));
+    if (!l.length) return '';
+    const nome = (x, c) => { if (!outro) return `<span class="code hab-code">${esc(c)}</span> ${esc(PS.B.byCode[c]?.t || '')}`; const f = PS.acharItem(x.id, c); return esc(f ? f.item.texto : c); };
+    return `<details class="card card-pad mt nao-trab" open><summary style="cursor:pointer;font-weight:700">${X2p.naoTrabalhadas} (${l.length})</summary><p class="muted" style="font-size:13px">${X2p.reposicao(outro)}</p>
+      ${l.map(({ x, c, p }) => `<div class="hol-row"><span class="hn">${nome(x, c)}</span><span class="muted">${esc(nomeT(x))} · ${esc(periodLabel(p))}</span></div>`).join('')}</details>`;
+  }
+  /* A2 (Pedagógico 12, S1-5) · "Trabalhadas": com 2 turmas ou mais, uma barra por turma ("6º A: 1 de 30"); cada turma anda com as próprias aulas */
+  const barraTrab = (n, total) => `<div class="bar coral"><i style="width:${total ? Math.min(100, Math.round((n / total) * 100)) : 0}%"></i></div>`;
+  function trabalhadasHTML(grupo, total, nDe, nGrupo, X1) {
+    if (grupo.length < 2) return `${barraTrab(nGrupo, total)}<div class="muted" style="font-size:12.5px;margin-top:4px">${nGrupo} de ${total}</div>`;
+    return `<div class="trab-turmas">${grupo.map((x) => { const n = Math.min(nDe(x), total); return `<div class="trab-t"><span class="muted">${esc(X1.trabalhadasTurma(nomeT(x), n, total))}</span>${barraTrab(n, total)}</div>`; }).join('')}</div>`;
+  }
+  /* B3 por turma: "Sempre separar as aulas duplas" vira uma linha para cada turma do planejamento */
+  function duplaSempreHTML(grupo, et) {
+    const XB = PS.textosAula(et).dupla, com = grupo.filter((x) => PS.blocos(x.id).length);
+    return com.map((x) => `<label class="card card-pad dupla-sempre"><input type="checkbox" data-dupla-sempre="${x.id}" ${x.separarDuplas ? 'checked' : ''}><span><b>${grupo.length > 1 ? `${esc(nomeT(x))}: ` : ''}${XB.sempreSeparar}</b><small class="muted">${XB.sempreAjuda}</small></span></label>`).join('');
+  }
   function viewPlanejamento() {
     const st = PS.state, C = PS.compute();
     if (!st.atribs.length) return `<div class="page-head"><div><h1>Planejamento anual</h1><p>Você ainda não tem turmas com aulas. Ajuste no Perfil.</p></div></div>`;
     if (!PS.atrib(PS.ui.planAtrib)) PS.ui.planAtrib = (st.atribs.find((x) => PS.plano.atribLiberada(x.id)) || st.atribs[0]).id;
-    const a = PS.atrib(PS.ui.planAtrib), t = PS.turma(a.turmaId), pl = PS.planFor(a.id);
+    const a = PS.atrib(PS.ui.planAtrib), t = PS.turma(a.turmaId), pl = PS.planFor(a.id), chave = PS.chavePlano(a), grupo = PS.atribsDoPlano(chave), multi = grupo.length > 1;
     const livre = PS.plano.atribLiberada(a.id), pro = PS.plano.isPro();
-    const T = TA(a), et = t.etapa, div = PS.DIVISOES[st.profile.divisao].nome, outro = PS.ehOutro(a);
+    const T = TA(a), et = t.etapa, div = PS.DIVISOES[st.profile.divisao].nome, outro = PS.ehOutro(a), X1 = PS.textosAula(et).s1;
     const sub = outro ? `Componente fora da BNCC: a BNCC não tem habilidades para ele. Digite ou cole os conteúdos de cada ${div}, na ordem em que você vai trabalhar. O ProfSimple distribui os conteúdos pelas aulas, como faz com as habilidades, e não inventa nenhum.`
       : et === 'EI' ? `Objetivos de aprendizagem e desenvolvimento em foco em cada ${div}, com os 5 campos de experiência em todos. Os objetivos voltam ao longo do ano nas brincadeiras e na rotina.`
       : et === 'EM' ? 'Sugestão do ProfSimple: a BNCC não diz em que série cada habilidade do Ensino Médio entra. Dividimos as habilidades que combinam com o seu componente entre as 3 séries, sem repetir. Ajuste ao currículo da sua rede.'
       : `Uma distribuição inicial das habilidades da BNCC por ${div}, na proporção das suas aulas. É um ponto de partida: ajuste à ordem do currículo da sua rede ou do seu livro.`;
-    const worked = PS.workedCodes(a.id);
-    const lessons = C.byAtrib[a.id] || [];
+    const worked = new Set(grupo.flatMap((x) => [...PS.workedCodes(x.id)]));
+    const lessons = C.byAtrib[a.id] || [], aulasDe = (x, p) => (C.byAtrib[x.id] || []).filter((L) => p === undefined || L.p === p).length;
     const nH = pl.periodos.flat().length;
-    const siblings = st.atribs.filter((x) => x.id !== a.id && PS.chaveComp(x) === PS.chaveComp(a) && PS.turma(x.turmaId).anoKey === t.anoKey);
-    const foco = PS.ui.planFoco && PS.ui.planFoco.atribId === a.id ? PS.ui.planFoco : null; // veio do "Ver no Planejamento"
+    const siblings = st.atribs.filter((x) => x.id !== a.id && PS.chaveComp(x) === PS.chaveComp(a) && PS.turma(x.turmaId).anoKey === t.anoKey && PS.chavePlano(x) !== chave); // S1-14: só turmas com outro planejamento
+    const foco = PS.ui.planFoco && grupo.some((x) => x.id === PS.ui.planFoco.atribId) ? PS.ui.planFoco : null; // veio do "Ver no Planejamento"
     const nAulas = (n) => (n ? `${n} ${n === 1 ? T.aula : T.aulas}` : `sem ${T.aula}`);
+    const vale = a.planoProprio ? X1.proprioDe(nomeT(a)) : X1.vale(grupo.map(nomeT));
+    const nAno = multi ? grupo.map((x) => `${esc(nomeT(x))}: ${aulasDe(x)}`).join(' · ') : String(lessons.length);
     return `<div class="page-head"><div><h1>Planejamento anual ${PS.year(st)}</h1><p>${sub}</p></div>
       <div class="page-actions">${livre && !outro ? '<button class="btn btn-ghost" data-act="redistribute">Redistribuir</button>' : ''}<button class="btn btn-light" data-act="print-all">Exportar todas as turmas</button><button class="btn btn-primary" data-act="print-plan">Exportar PDF</button></div></div>
-      <div class="tabs">${st.atribs.map((x) => `<button class="tab ${x.id === a.id ? 'on' : ''}" data-act="plan-tab" data-id="${x.id}"><span class="swatch" style="background:${PS.color(x).bar}"></span>${esc(PS.atribLabel(x))}${PS.plano.atribLiberada(x.id) ? '' : ' 🔒'}</button>`).join('')}</div>
-      ${livre && outro ? planOutroHTML(a, t, C, lessons, pro, siblings, foco) : ''}
+      <div class="tabs">${planosDaTela().map((g) => `<button class="tab ${g.chave === chave ? 'on' : ''}" data-act="plan-tab" data-id="${g.atribs[0].id}"><span class="swatch" style="background:${PS.color(g.atribs[0]).bar}"></span>${esc(rotuloPlano(g.atribs))}${PS.plano.atribLiberada(g.atribs[0].id) ? '' : ' 🔒'}</button>`).join('')}</div>
+      <p class="plano-vale"><b>${esc(rotuloPlano(grupo))}</b> · ${esc(vale)}</p>
+      ${livre ? planoTurmasHTML(a, grupo, C, X1) : ''}
+      ${livre && outro ? planOutroHTML(a, t, C, lessons, pro, siblings, foco, grupo) : ''}
       ${livre && !outro ? `
       ${et === 'EM' ? '<div class="tip" style="margin-bottom:16px"><div><h4>Dica</h4><p>Cada habilidade do Médio é ampla: use várias aulas para ela, com temas que você detalha a partir do currículo e do livro.</p></div></div>' : ''}
       <div class="card card-pad" style="margin-bottom:16px;display:flex;gap:24px;align-items:center;flex-wrap:wrap">
         <div><div class="stat-l">${T.Habs} no ano</div><div class="stat-v" style="font-size:24px">${nH}</div></div>
-        <div><div class="stat-l">${T.Aulas} no ano</div><div class="stat-v" style="font-size:24px">${lessons.length}</div></div>
-        <div style="flex:1;min-width:200px"><div class="stat-l">${et === 'EI' ? 'Trabalhados (propostas marcadas como realizadas)' : 'Trabalhadas (aulas marcadas como dadas)'}</div><div class="bar coral"><i style="width:${nH ? Math.round((worked.size / nH) * 100) : 0}%"></i></div><div class="muted" style="font-size:12.5px;margin-top:4px">${worked.size} de ${nH}</div></div>
-        ${siblings.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap">${siblings.map((s) => pro ? `<button class="btn btn-ghost btn-sm" data-act="copy-plan" data-to="${s.id}">Copiar para ${esc(PS.turma(s.turmaId).nome)}</button>` : `<button class="btn btn-ghost btn-sm" data-pro="copiar">🔒 Copiar para ${esc(PS.turma(s.turmaId).nome)}</button>`).join('')}</div>` : ''}
+        <div><div class="stat-l">${T.Aulas} no ano</div><div class="stat-v" style="font-size:${multi ? 16 : 24}px">${nAno}</div></div>
+        <div style="flex:1;min-width:200px"><div class="stat-l">${et === 'EI' ? 'Trabalhados (propostas marcadas como realizadas)' : 'Trabalhadas (aulas marcadas como dadas)'}</div>${trabalhadasHTML(grupo, nH, (x) => PS.workedCodes(x.id).size, worked.size, X1)}</div>
+        ${siblings.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap">${siblings.map((s) => pro ? `<button class="btn btn-ghost btn-sm" data-act="copy-plan" data-to="${s.id}">Copiar para ${esc(nomeT(s))}</button>` : `<button class="btn btn-ghost btn-sm" data-pro="copiar">🔒 Copiar para ${esc(nomeT(s))}</button>`).join('')}</div>` : ''}
       </div>
-      ${et !== 'EI' && PS.blocos(a.id).length ? (() => { const XB = PS.textosAula(et).dupla; return `<label class="card card-pad dupla-sempre"><input type="checkbox" data-dupla-sempre="${a.id}" ${a.separarDuplas ? 'checked' : ''}><span><b>${XB.sempreSeparar}</b><small class="muted">${XB.sempreAjuda}</small></span></label>`; })() : ''}
+      ${et !== 'EI' ? duplaSempreHTML(grupo, et) : ''}
       <div class="periods">${C.periods.map((pr) => {
         const codes = pl.periodos[pr.i] || [];
         const nA = lessons.filter((L) => L.p === pr.i).length;
-        const porHab = PS.aulasPorHab(a.id, pr.i); // a mesma conta do "aula X de Y" do plano de aula
+        const porT = grupo.map((x) => ({ x, por: PS.aulasPorHab(x.id, pr.i), feito: PS.workedCodes(x.id), perdeu: (() => { const f = PS.fimDoPeriodo(x.id, pr.i); return Object.fromEntries([...f.perdeu.map((y) => [y.c, y.eram]), ...f.semAula.map((c) => [c, f.eram[c]])]); })() }));
+        const porHab = porT[grupo.indexOf(a)].por; // a mesma conta do "aula X de Y" do plano de aula
+        const numeros = (c) => (multi ? `<span class="hab-n hab-nt">${porT.map((y) => `<span class="${y.por[c] ? '' : 'zero'}">${esc(X1.porTurma(nomeT(y.x), y.por[c] || 0, y.feito.has(c), y.perdeu[c]))}</span>`).join(' · ')}</span>`
+          : `<span class="hab-n ${porHab[c] ? '' : 'zero'}">${nAulas(porHab[c] || 0)}${porT[0].perdeu[c] ? ` (eram ${porT[0].perdeu[c]})` : ''}</span>`);
+        const pmA = multi ? grupo.map((x) => `${esc(nomeT(x))}: ${aulasDe(x, pr.i)}`).join(' · ') + ` ${T.aulas}` : `${nA} ${T.aulas}`;
         return `<div class="period ${foco && foco.p === pr.i ? 'foco' : ''}" id="periodo-${pr.i}"><div class="period-h"><h3>${pr.nome}</h3><div class="pm">${D.fmt(pr.inicio)} a ${D.fmt(pr.fim)} · ${pr.dias.length} dias letivos</div>
           <div class="pexp"><button type="button" class="linkbtn" data-act="print-plan-periodo" data-p="${pr.i}">Planejamento (PDF)</button><button type="button" class="linkbtn" data-act="print-aulas-periodo" data-p="${pr.i}">${T.Aulas === 'Propostas' ? 'Propostas' : 'Planos de aula'} (PDF)</button></div>
-          <div class="pr"><span class="mini">${nA} ${T.aulas}</span><span class="mini">${codes.length} ${T.habs}</span>${codes.length ? `<span class="mini">≈ ${(nA / codes.length).toFixed(1).replace('.', ',')} ${et === 'EI' ? 'propostas/objetivo' : 'aulas/hab.'}</span>` : ''}</div></div>
-          ${codes.map((c, j) => { const it = PS.B.byCode[c]; if (!it) return ''; return `<div class="hab ${worked.has(c) ? 'worked' : ''} ${foco && foco.p === pr.i && foco.code === c ? 'foco' : ''}" data-code="${c}"><div class="hab-top"><span class="hab-id"><span class="code hab-code">${it.c}${worked.has(c) ? ' ✓' : ''}</span>${et === 'EI' ? '' : `<span class="hab-n ${porHab[c] ? '' : 'zero'}">${nAulas(porHab[c] || 0)}</span>`}</span><span class="hab-act">
+          <div class="pr"><span class="mini">${pmA}</span><span class="mini">${codes.length} ${T.habs}</span>${codes.length && !multi ? `<span class="mini">≈ ${(nA / codes.length).toFixed(1).replace('.', ',')} ${et === 'EI' ? 'propostas/objetivo' : 'aulas/hab.'}</span>` : ''}</div></div>
+          ${fimHTML(grupo, pr, C, false)}
+          ${codes.map((c, j) => { const it = PS.B.byCode[c]; if (!it) return ''; return `<div class="hab ${worked.has(c) ? 'worked' : ''} ${foco && foco.p === pr.i && foco.code === c ? 'foco' : ''}" data-code="${c}"><div class="hab-top"><span class="hab-id"><span class="code hab-code">${it.c}${worked.has(c) ? ' ✓' : ''}</span>${et === 'EI' ? '' : numeros(c)}</span><span class="hab-act">
             <button class="icon-btn" title="Mover para o período anterior" data-act="hab-move" data-code="${c}" data-p="${pr.i}" data-dir="-1" ${pr.i === 0 ? 'disabled' : ''}>${PS.ICON.left}</button>
             <button class="icon-btn" title="Mover para o próximo período" data-act="hab-move" data-code="${c}" data-p="${pr.i}" data-dir="1" ${pr.i === C.periods.length - 1 ? 'disabled' : ''}>${PS.ICON.right}</button>
             <button class="icon-btn" title="Remover do planejamento" data-act="hab-remove" data-code="${c}" data-p="${pr.i}">${PS.ICON.x}</button></span></div>
             ${conteudosHTML(PS.conteudosDe(c, a.comp))}<div class="hab-t" data-act="hab-toggle">${esc(it.t)}</div><div class="hab-u">${esc(it.u)}${it.y.length > 1 && it.c.startsWith('EF') ? ` · compartilhada (${it.y[0]}º–${it.y[it.y.length - 1]}º)` : ''}</div></div>`; }).join('')}
           <button class="add-hab" data-act="add-hab" data-p="${pr.i}">+ Adicionar ${T.hab}</button></div>`;
       }).join('')}</div>
+      ${naoTrabalhadasHTML(grupo, false)}
       ${pl.removidas.length ? `<details class="card card-pad mt"><summary style="cursor:pointer;font-weight:700">${et === 'EI' ? 'Objetivos removidos' : 'Habilidades removidas'} (${pl.removidas.length})</summary><div style="margin-top:10px">${pl.removidas.map((c) => `<div class="hol-row"><span class="code hab-code">${c}</span><span class="hn">${esc(PS.B.byCode[c]?.t || '')}</span><button class="btn btn-ghost btn-xs" data-act="hab-restore" data-code="${c}">Devolver</button></div>`).join('')}</div></details>` : ''}` : ''}`;
   }
 
   /* ---------- B1 · Planejamento de um componente "Outros": conteúdos do professor por período (desenho 10, B1, item 2) ---------- */
-  function planOutroHTML(a, t, C, lessons, pro, siblings, foco) {
-    const pl = PS.planFor(a.id), X = PS.textosAula(t.etapa).outro, feitos = PS.itensTrabalhados(a.id), nI = pl.itens.flat().length;
+  function planOutroHTML(a, t, C, lessons, pro, siblings, foco, grupo = [a]) {
+    const pl = PS.planFor(a.id), X = PS.textosAula(t.etapa).outro, feitos = new Set(grupo.flatMap((x) => [...PS.itensTrabalhados(x.id)])), nI = pl.itens.flat().length, multi = grupo.length > 1, X1 = PS.textosAula(t.etapa).s1;
     const nAulas = (n) => (n ? `${n} ${n === 1 ? 'aula' : 'aulas'}` : 'sem aula');
     return `<div class="card card-pad" style="margin-bottom:16px;display:flex;gap:24px;align-items:center;flex-wrap:wrap">
         <div><div class="stat-l">Conteúdos no ano</div><div class="stat-v" style="font-size:24px">${nI}</div></div>
         <div><div class="stat-l">Aulas no ano</div><div class="stat-v" style="font-size:24px">${lessons.length}</div></div>
-        <div style="flex:1;min-width:200px"><div class="stat-l">Trabalhados (aulas marcadas como dadas)</div><div class="bar coral"><i style="width:${nI ? Math.round((feitos.size / nI) * 100) : 0}%"></i></div><div class="muted" style="font-size:12.5px;margin-top:4px">${feitos.size} de ${nI}</div></div>
-        ${siblings.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap">${siblings.map((s) => pro ? `<button class="btn btn-ghost btn-sm" data-act="copy-plan" data-to="${s.id}">Copiar para ${esc(PS.turma(s.turmaId).nome)}</button>` : `<button class="btn btn-ghost btn-sm" data-pro="copiar">🔒 Copiar para ${esc(PS.turma(s.turmaId).nome)}</button>`).join('')}</div>` : ''}
+        <div style="flex:1;min-width:200px"><div class="stat-l">Trabalhados (aulas marcadas como dadas)</div>${trabalhadasHTML(grupo, nI, (x) => PS.itensTrabalhados(x.id).size, feitos.size, X1)}</div>
+        ${siblings.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap">${siblings.map((s) => pro ? `<button class="btn btn-ghost btn-sm" data-act="copy-plan" data-to="${s.id}">Copiar para ${esc(nomeT(s))}</button>` : `<button class="btn btn-ghost btn-sm" data-pro="copiar">🔒 Copiar para ${esc(nomeT(s))}</button>`).join('')}</div>` : ''}
       </div>
       ${t.etapa === 'EM' ? itinerarioHTML(a) : ''}
-      ${PS.blocos(a.id).length ? (() => { const XB = PS.textosAula(t.etapa).dupla; return `<label class="card card-pad dupla-sempre"><input type="checkbox" data-dupla-sempre="${a.id}" ${a.separarDuplas ? 'checked' : ''}><span><b>${XB.sempreSeparar}</b><small class="muted">${XB.sempreAjuda}</small></span></label>`; })() : ''}
+      ${duplaSempreHTML(grupo, t.etapa)}
       <div class="periods">${C.periods.map((pr) => {
         const itens = pl.itens[pr.i] || [], nA = lessons.filter((L) => L.p === pr.i).length, porItem = PS.aulasPorItem(a.id, pr.i), ultimo = pr.i === C.periods.length - 1;
+        const porT = multi ? grupo.map((x) => ({ x, por: PS.aulasPorItem(x.id, pr.i), feito: PS.itensTrabalhados(x.id) })) : null;
+        const numeros = (id) => (multi ? `<span class="hab-n hab-nt">${porT.map((y) => `<span class="${y.por[id] ? '' : 'zero'}">${esc(X1.porTurma(nomeT(y.x), y.por[id] || 0, y.feito.has(id)))}</span>`).join(' · ')}</span>` : `<span class="hab-n ${porItem[id] ? '' : 'zero'}">${nAulas(porItem[id] || 0)}</span>`);
         return `<div class="period ${foco && foco.p === pr.i ? 'foco' : ''}" id="periodo-${pr.i}"><div class="period-h"><h3>${pr.nome}</h3><div class="pm">${D.fmt(pr.inicio)} a ${D.fmt(pr.fim)} · ${pr.dias.length} dias letivos</div>
           <div class="pexp"><button type="button" class="linkbtn" data-act="print-plan-periodo" data-p="${pr.i}">Planejamento (PDF)</button><button type="button" class="linkbtn" data-act="print-aulas-periodo" data-p="${pr.i}">Planos de aula (PDF)</button></div>
           <div class="pr"><span class="mini">${nA} aulas</span><span class="mini">${itens.length} ${itens.length === 1 ? 'conteúdo' : 'conteúdos'}</span>${itens.length ? `<span class="mini">≈ ${(nA / itens.length).toFixed(1).replace('.', ',')} aulas/conteúdo</span>` : ''}</div></div>
+          ${fimHTML(grupo, pr, C, true)}
           ${itens.length ? '' : `<p class="muted item-vazio">${X.vazio}</p>`}
-          ${itens.map((it, j) => `<div class="hab item ${feitos.has(it.id) ? 'worked' : ''} ${foco && foco.p === pr.i && foco.item === it.id ? 'foco' : ''}" data-item="${it.id}"><div class="hab-top"><span class="hab-id"><span class="item-n">${j + 1}.</span><span class="hab-n ${porItem[it.id] ? '' : 'zero'}">${nAulas(porItem[it.id] || 0)}</span>${it.codigo ? `<span class="item-cod" title="Código da rede">${esc(it.codigo)}</span>` : ''}${feitos.has(it.id) ? '<span class="hab-code">✓</span>' : ''}</span></div>
+          ${itens.map((it, j) => `<div class="hab item ${feitos.has(it.id) ? 'worked' : ''} ${foco && foco.p === pr.i && foco.item === it.id ? 'foco' : ''}" data-item="${it.id}"><div class="hab-top"><span class="hab-id"><span class="item-n">${j + 1}.</span>${numeros(it.id)}${it.codigo ? `<span class="item-cod" title="Código da rede">${esc(it.codigo)}</span>` : ''}${feitos.has(it.id) ? '<span class="hab-code">✓</span>' : ''}</span></div>
             <div class="item-t">${esc(it.texto)}</div>
             <div class="item-meta"><span class="item-tag">${X.etiqueta(it)}</span></div>
             <div class="item-rel">${it.relacionadas.map((c) => `<span class="code hab-code" title="${esc(PS.B.byCode[c]?.t || '')}">${c}</span>`).join('')}${it.relacionadas.length ? ' <span class="muted">(relacionadas)</span> ' : ''}<button type="button" class="linkbtn" data-act="item-rel" data-item="${it.id}">${it.relacionadas.length ? 'Mudar' : 'Relacionar habilidades da BNCC'}</button></div>
@@ -357,7 +432,7 @@
               <button class="icon-btn" title="Editar" aria-label="Editar" data-act="item-editar" data-item="${it.id}">${PS.ICON.edit}</button>
               <button class="icon-btn" title="Remover" aria-label="Remover" data-act="item-del" data-item="${it.id}">${PS.ICON.x}</button></div></div>`).join('')}
           <div class="item-add"><button class="add-hab" data-act="item-novo" data-p="${pr.i}">+ Adicionar conteúdo</button><button class="add-hab" data-act="item-colar" data-p="${pr.i}">Colar uma lista</button></div></div>`;
-      }).join('')}</div>`;
+      }).join('')}</div>${naoTrabalhadasHTML(grupo, true)}`;
   }
   /* Médio: eixo estruturante e competências comuns (Res. CNE/CEB nº 4/2025), com o texto da norma; opcionais, como etiquetas */
   function itinerarioHTML(a) {
@@ -407,17 +482,28 @@
         else if (inf.kind !== 'letivo') body = `<div class="day-off">${esc(inf.label || 'Sem aula')}</div>`;
         else if (!ls.length) body = `<div class="day-off">Sem ${TG().aulas} suas neste dia</div>`;
         else body = ls.filter((L) => !PS.ehContinuacao(L)).map((L) => { const a = PS.atrib(L.atribId), c = PS.color(a), bl = PS.blocoDaAula(L); return `<div class="lcard" style="--c:${c.bar}" data-act="open-lesson" data-id="${L.id}">
-          <div class="lc1"><span>${PS.horaDaAula(L)}</span>${bl && bl.junto ? `<span class="lc-dupla">${bl.n === 2 ? 'Aula dupla' : `${bl.n} aulas seguidas`}</span>` : ''}</div><div class="lc2">${esc(PS.atribLabel(a))}</div><div class="lc3">${esc(lessonTitle(L))}</div><div class="lc4">${statusBadge(PS.lessonStatus(L), TA(L.atribId))}</div></div>`; }).join('');
+          <div class="lc1"><span>${PS.horaDaAula(L)}</span>${bl && bl.junto ? `<span class="lc-dupla">${bl.n === 2 ? 'Aula dupla' : `${bl.n} aulas seguidas`}</span>` : ''}</div><div class="lc2">${esc(PS.atribLabel(a))}</div><div class="lc3">${esc(lessonTitle(L))}</div><div class="lc4">${badgeAula(L)}</div>${menuAulaHTML(L)}</div>`; }).join('');
         const evs = inf?.eventos?.filter((e) => !e.semAula) || [];
         return `<div class="day ${d === today ? 'today' : ''}"><div class="day-h"><b>${PS.DOW_LONG[D.dow(d)]}</b><span>${D.fmt(d)}</span></div>${evs.map((e) => `<div class="mini" style="align-self:flex-start">📌 ${esc(e.nome)}</div>`).join('')}${body}</div>`;
       }).join('')}</div>${orfaosHTML()}`;
   }
+  /* S2-11 · menu da aula na semana: as mesmas ações do plano de aula ("Não houve aula", "Aula de avaliação" ou Desfazer) */
+  function menuAulaHTML(L) {
+    if (PS.plano.soLeitura()) return '';
+    const P = PS.aulaPrincipal(L), X = PS.textosAula(etapaDe(L.atribId)), op = PS.opcoesSemAvanco(P), m = PS.marcaDaAula(P);
+    const itens = m ? [['menu-desfazer', `${X.acao.desfazer}: ${(m.tipo === 'naoHouve' ? X.s2.naoHouve : X.s2.avaliacao).toLowerCase()}`]]
+      : [op.naoHouve && ['menu-sem-aula', X.s2.naoHouve], op.avaliacao && ['menu-avaliacao', X.s2.avaliacao]].filter(Boolean);
+    if (!itens.length) return '';
+    const aberto = PS.ui.aulaMenu === P.id, nome = `${PS.atribLabel(PS.atrib(L.atribId))}, ${D.fmtDay(P.date)}`;
+    return `<button type="button" class="lc-menu" data-act="aula-menu" data-id="${P.id}" aria-haspopup="menu" aria-expanded="${aberto}" aria-label="Mais ações: ${esc(nome)}">⋯</button>${aberto ? `<div class="lc-fundo" data-act="aula-menu-fechar"></div><div class="lc-pop" role="menu">${itens.map(([act, txt]) => `<button type="button" role="menuitem" data-act="${act}" data-id="${P.id}">${esc(txt)}</button>`).join('')}</div>` : ''}`;
+  }
   /* planos guardados sem aula (a grade ou o calendário mudou): nada se perde */
   function orfaosHTML() {
-    const lista = PS.planosSemAula();
-    if (!lista.length) return '';
-    return `<div class="card card-pad mt" id="planos-sem-aula"><div class="card-head"><div><h3>Planos sem aula (${lista.length})</h3><div class="muted" style="font-size:13px">A grade ou o calendário mudou e estes planos ficaram sem uma aula da turma. Eles estão guardados: abra para copiar o que quiser para outra aula, ou apague.</div></div></div>
-      <table class="tbl"><tbody>${lista.map((o) => { const a = PS.atrib(o.a.atribId); return `<tr><td><span class="swatch" style="background:${PS.color(a).bar};margin-right:6px"></span>${esc(a ? PS.atribLabel(a) : 'Turma removida')}</td><td class="muted">era ${D.fmtDay(o.origem.slice(0, 10))}</td><td>${esc(o.a.tema || '(sem tema)')}</td><td>${statusBadge(o.a.status, TA(o.a.atribId))}</td><td style="text-align:right;white-space:nowrap"><button class="btn btn-ghost btn-sm" data-act="orfao-ver" data-k="${esc(o.k)}">Abrir</button> <button class="btn btn-ghost btn-sm" data-act="orfao-del" data-k="${esc(o.k)}" style="color:var(--coral)">Apagar</button></td></tr>`; }).join('')}</tbody></table></div>`;
+    const lista = PS.planosSemAula(), marcas = PS.marcasSemAula().filter((m) => PS.atrib(m.atribId));
+    if (!lista.length && !marcas.length) return '';
+    const linhasMarca = marcas.map((m) => { const a = PS.atrib(m.atribId), X = PS.textosAula(etapaDe(a)); return `<tr class="marca-sem-aula"><td><span class="swatch" style="background:${PS.color(a).bar};margin-right:6px"></span>${esc(PS.atribLabel(a))}</td><td class="muted">era ${D.fmtDay(m.id.slice(0, 10))}</td><td>${esc(m.tipo === 'naoHouve' ? X.diario.naoHouve(PS.textoMotivo(m)) : X.s2.avaliacao)}</td><td></td><td style="text-align:right"><button class="btn btn-ghost btn-sm" data-act="marca-del" data-id="${esc(m.id)}" style="color:var(--coral)">Apagar</button></td></tr>`; }).join('');
+    return `<div class="card card-pad mt" id="planos-sem-aula"><div class="card-head"><div><h3>Planos sem aula (${lista.length + marcas.length})</h3><div class="muted" style="font-size:13px">A grade ou o calendário mudou e estes planos ficaram sem uma aula da turma. Eles estão guardados: abra para copiar o que quiser para outra aula, ou apague.</div></div></div>
+      <table class="tbl"><tbody>${linhasMarca}${lista.map((o) => { const a = PS.atrib(o.a.atribId); return `<tr><td><span class="swatch" style="background:${PS.color(a).bar};margin-right:6px"></span>${esc(a ? PS.atribLabel(a) : 'Turma removida')}</td><td class="muted">era ${D.fmtDay(o.origem.slice(0, 10))}</td><td>${esc(o.a.tema || '(sem tema)')}</td><td>${statusBadge(o.a.status, TA(o.a.atribId))}</td><td style="text-align:right;white-space:nowrap"><button class="btn btn-ghost btn-sm" data-act="orfao-ver" data-k="${esc(o.k)}">Abrir</button> <button class="btn btn-ghost btn-sm" data-act="orfao-del" data-k="${esc(o.k)}" style="color:var(--coral)">Apagar</button></td></tr>`; }).join('')}</tbody></table></div>`;
   }
 
   /* drawer do plano de aula */
@@ -429,8 +515,9 @@
     const sugg = PS.suggest(L), codes = data.habs && data.habs.length ? data.habs : sugg;
     const pl = PS.planFor(a.id), periodCodes = pl.periodos[L.p] || [];
     const list = [...new Set([...codes, ...periodCodes])];
-    const status = PS.lessonStatus(L);
-    const siblings = st.atribs.filter((x) => x.id !== a.id && PS.chaveComp(x) === PS.chaveComp(a) && PS.turma(x.turmaId).anoKey === t.anoKey);
+    const marca = PS.marcaDaAula(L), X2d = PS.textosAula(t.etapa).s2, X1d = PS.textosAula(t.etapa).s1;
+    // "Copiar para outra turma" fica para as turmas com outro planejamento (S1-8); no mesmo planejamento, "Usar o plano do 6º A"
+    const siblings = st.atribs.filter((x) => x.id !== a.id && PS.chaveComp(x) === PS.chaveComp(a) && PS.turma(x.turmaId).anoKey === t.anoKey && PS.chavePlano(x) !== PS.chavePlano(a));
     const XO = PS.ehOutro(a) ? PS.textosAula(t.etapa).outro : null; // B1: habilidades só como relacionadas
     if (XO) { const item = PS.itemDaAula(L); list.splice(0, list.length, ...new Set([...codes, ...((item && item.relacionadas) || [])])); }
     const ro = PS.plano.soLeitura(); // teste acabou, sem assinatura: o plano aparece, sem editar
@@ -439,16 +526,20 @@
     const f = (k, label, rows = 3, ph = '') => (ed || (k === 'obs' && !ro)
       ? `<div class="field"><label>${label}</label><textarea class="textarea" rows="${rows}" data-field="${k}" placeholder="${ph}">${esc(data[k] || '')}</textarea></div>`
       : data[k] ? `<div class="field"><label>${label}</label><p class="ro" data-ro="${k}">${esc(data[k])}</p></div>` : '');
-    return `<div class="overlay" data-act="close-drawer"></div><aside class="drawer" role="dialog" aria-label="${T.Plano}">
+    const cab = `<div class="overlay" data-act="close-drawer"></div><aside class="drawer" role="dialog" aria-label="${T.Plano}">
       <div class="drawer-h" style="position:relative"><button class="icon-btn close-x" data-act="close-drawer" aria-label="Fechar">${PS.ICON.x}</button>
         <div style="display:flex;gap:8px;align-items:center"><span class="swatch" style="background:${PS.color(a).bar}"></span><span class="muted" style="font-weight:650;font-size:13px">${D.fmtDay(L.date)} · ${PS.horaDaAula(L)}</span></div>
-        <h2>${esc(PS.atribLabel(a))}</h2><span class="fase-badge">${statusBadge(status, T)}</span></div>
+        <h2>${esc(PS.atribLabel(a))}</h2><span class="fase-badge">${badgeAula(L, T)}</span></div>`;
+    // S2 · "não houve aula": a aula não tem plano nem campos (o plano, se havia, andou); só o registro e o Desfazer
+    if (marca && marca.tipo === 'naoHouve') return `${cab}<div class="drawer-b">${semAvancoHTML(L, marca, X2d, ro)}</div>${ro ? '' : faseHTML(L)}</aside>`;
+    return `${cab}
       <div class="drawer-b">
         ${fase.auto ? `<div class="auto-selo" role="note"><b>${PS.textosAula(t.etapa).autoSelo}</b>${ro ? '' : `<span>${PS.textosAula(t.etapa).autoAjuda}</span>`}</div>` : ''}
         ${ro && !PS.lessonData(L) ? `<div class="callout info leitura-sem-plano" role="note"><span>🔒</span><span>${PS.plano.textos.semPlanoLeitura()}</span></div>` : ''}
-        ${origemHTML(L)}
-        ${PS.material ? PS.material.cardHTML(L) : ''}
-        ${duplaHTML(L, ed)}
+        ${marca ? semAvancoHTML(L, marca, X2d, ro) : origemHTML(L)}
+        ${marca && marca.tipo === 'naoHouve' ? '' : PS.material ? PS.material.cardHTML(L) : ''}
+        ${marca && marca.tipo === 'naoHouve' ? '' : duplaHTML(L, ed)}
+        ${ed ? paresHTML(L, X1d) : ''}
         ${fase.status === 'done' ? `<p class="muted fase-dica">${PS.textosAula(t.etapa).leituraDada}</p>` : ''}
         ${ed ? `<div class="field"><label>${T.tema}</label><input class="input" data-field="tema" value="${esc(data.tema || '')}" placeholder="${ei ? 'Ex.: Brincadeiras com água e potes' : 'Ex.: Frações equivalentes'}"></div>
         <div class="field"><label>${XO ? XO.codesLabel : T.codesLabel}</label>${XO && !list.length ? `<p class="muted rel-vazio">${XO.semRelacionadas} <button type="button" class="linkbtn" data-act="ver-plan" data-atrib="${a.id}" data-p="${L.p}" data-item="${PS.itemDaAula(L)?.id || ''}">${PS.textosAula(t.etapa).verPlanejamento}</button></p>` : `<div class="hab-pick">${list.map((c) => `<label><input type="checkbox" data-hab="${c}" ${codes.includes(c) ? 'checked' : ''}><span><span class="code hab-code">${c}</span> ${esc(PS.B.byCode[c]?.t || '')}</span></label>`).join('')}</div>`}</div>`
@@ -462,7 +553,7 @@
         ${f('avaliacao', T.avaliacao, 2)}
         ${T.tarefa ? f('tarefa', T.tarefa, 2) : ''}
         ${f('obs', T.depois, 2, T.depoisPh)}
-        ${siblings.length && !ro ? `<div class="field"><label>Reaproveitar este plano</label><div style="display:flex;gap:6px;flex-wrap:wrap">${siblings.map((s) => PS.plano.isPro() ? `<button class="btn btn-ghost btn-sm" data-act="copy-lesson" data-to="${s.id}">Copiar para ${esc(PS.turma(s.turmaId).nome)}</button>` : `<button class="btn btn-ghost btn-sm" data-pro="copiar">🔒 Copiar para ${esc(PS.turma(s.turmaId).nome)}</button>`).join('')}</div></div>` : ''}
+        ${siblings.length && !ro && !(marca && marca.tipo === 'naoHouve') ? `<div class="field"><label>Reaproveitar este plano</label><div style="display:flex;gap:6px;flex-wrap:wrap">${siblings.map((s) => PS.plano.isPro() ? `<button class="btn btn-ghost btn-sm" data-act="copy-lesson" data-to="${s.id}">Copiar para ${esc(nomeT(s))}</button>` : `<button class="btn btn-ghost btn-sm" data-pro="copiar">🔒 Copiar para ${esc(nomeT(s))}</button>`).join('')}</div></div>` : ''}
       </div>
       ${ro ? `<div class="drawer-f fase-leitura"><span class="fase-espera">🔒 ${PS.plano.textos.leituraDrawer()}</span><button type="button" class="btn btn-primary fase-main" data-pro="leitura">Assinar</button></div>` : faseHTML(L)}</aside>`;
   }
@@ -483,14 +574,30 @@
     if (av) h += `<div class="callout dupla-tempo"><span>⏱</span><span>${X.tempo(av)} <button type="button" class="linkbtn" data-act="ajustar-tempos">${X.ajustar(av)}</button><small class="muted dupla-nota">${X.ajustarAjuda}</small></span></div>`;
     return h ? `<div class="dupla-bar">${h}</div>` : '';
   }
+  /* S2 · aula marcada: "Não houve aula (motivo)" com "O plano foi para a aula de dd/mm"; avaliação com o selo e "Desfazer" */
+  function semAvancoHTML(L, m, X2d, ro) {
+    if (m.tipo === 'naoHouve') {
+      const mv = (m.mov || []).find((x) => x[0] === L.id), para = mv && mv[1];
+      const foi = !para ? '' : String(para).startsWith('semAula:') ? X2d.foiParaSemAula : X2d.foiPara(para.slice(0, 10));
+      return `<div class="s2-marca s2-nao"><span class="s2-txt"><b>${esc(PS.textosAula(etapaDe(L.atribId)).diario.naoHouve(PS.textoMotivo(m)))}</b>${foi ? `<br><span class="muted">${esc(foi)}</span>` : ''}</span></div>`;
+    }
+    return `<div class="s2-marca s2-aval"><span class="badge b-aval">${X2d.seloAvaliacao}</span>${ro ? '' : `<button type="button" class="linkbtn" data-act="desfazer-marca">${PS.textosAula(etapaDe(L.atribId)).acao.desfazer}</button>`}</div>`;
+  }
+  /* S1-8 · "Usar o plano do 6º A": só as turmas do mesmo planejamento cuja aula par tem plano salvo */
+  function paresHTML(L, X1d) {
+    const pares = PS.paresComPlano(L); if (!pares.length) return '';
+    return `<div class="pares-bar">${pares.map((x) => `<button type="button" class="btn btn-ghost btn-sm" data-act="usar-par" data-to="${x.atribId}">${esc(X1d.usarPlano(nomeT(PS.atrib(x.atribId))))}</button>`).join('')}</div>`;
+  }
   /* uma ação principal por fase (Pedagógico 06, seção 2); a secundária fica discreta à esquerda. Nenhuma apaga o que foi escrito. */
   function faseHTML(L) {
     const X = PS.textosAula(etapaDe(L.atribId)), f = PS.faseDaAula(L);
     const btn = (acao, cls, extra = '') => `<button type="button" class="btn ${cls}" data-act="fase" data-val="${acao}" ${extra}>${X.acao[acao]}</button>`;
     // cada texto de apoio fica embaixo do botão que ele explica
     const notaSec = f.secundario === 'completar' ? X.ajudaCompletar : '', notaMain = '';
-    const sec = f.secundario === 'desfazer' ? `<button type="button" class="linkbtn fase-sec" data-act="fase" data-val="desfazer">${X.acao.desfazer}</button>`
+    let sec = f.secundario === 'desfazer' ? `<button type="button" class="linkbtn fase-sec" data-act="fase" data-val="desfazer">${X.acao.desfazer}</button>`
       : f.secundario ? btn(f.secundario, 'btn-ghost btn-sm fase-sec', notaSec ? 'aria-describedby="fase-nota-sec"' : '') : '';
+    const op = PS.opcoesSemAvanco(L); // S2-11: "Não houve aula" e "Aula de avaliação", secundárias, ao lado de "Marcar como dada"
+    if (op.naoHouve || op.avaliacao) sec += `<span class="s2-acts">${op.naoHouve ? `<button type="button" class="linkbtn s2-a" data-act="sem-aula">${X.s2.naoHouve}</button>` : ''}${op.avaliacao ? `<button type="button" class="linkbtn s2-a" data-act="avaliacao">${X.s2.avaliacao}</button>` : ''}</span>`;
     let main = '';
     if (f.principal) main = btn(f.principal, 'btn-primary fase-main', notaMain ? 'aria-describedby="fase-nota-main"' : '');
     else if (f.status === 'done') main = `<span class="fase-feita">✓ ${X.dadaEm(f.date)}</span>`;
@@ -505,7 +612,7 @@
     const dr = document.querySelector('.drawer'); if (!dr) return;
     const T = TA(L.atribId), f = PS.faseDaAula(L), s = f.status;
     const ft = dr.querySelector('.drawer-f'); if (ft && (ft.dataset.fase !== s || ft.dataset.auto !== (f.auto ? '1' : '0'))) ft.outerHTML = faseHTML(L); // rascunho do ProfSimple → do professor: aparece o "Completar"
-    const bd = dr.querySelector('.fase-badge'); if (bd) bd.innerHTML = statusBadge(s, T);
+    const bd = dr.querySelector('.fase-badge'); if (bd) bd.innerHTML = badgeAula(L, T);
     if (PS.lessonData(L)) dr.querySelector('.auto-selo')?.remove(); // o rascunho virou do professor
   }
   /* aviso depois de mudar a grade: quantos planos foram junto com a turma e quantos ficaram guardados */
@@ -515,6 +622,11 @@
     if (r.semAula) partes.push(`${r.semAula} ${r.semAula === 1 ? 'ficou guardado' : 'ficaram guardados'} em ${aulasMenu()} > Planos sem aula.`);
     PS.toast(partes.join(' '));
   };
+  /* S2 · "Aula do 6º A marcada: não houve aula. Os 3 planos seguintes passaram uma aula para a frente."; sem empurrar, o aviso da S2-5 */
+  const avisoMarca = (L, r, tipo, outras) => {
+    const X2m = PS.textosAula(etapaDe(L.atribId)).s2;
+    PS.toast(r.empurra ? X2m.marcada(nomeT(PS.atrib(L.atribId)), tipo, r.andaram, outras) : `${X2m.semEmpurrar}${outras ? ` ${X2m.tambem(outras)}` : ''}`);
+  };
   const ensureLesson = (L) => {
     const why = PS.plano.motivoBloqueio(L);
     if (why) { PS.plano.upsell(why); return null; }
@@ -523,6 +635,12 @@
       PS.plano.registrarCriacao(PS.idDoPlano(L)); // conta 1 no mês em que o plano foi criado (aula dupla junta: 1 por bloco)
     }
     return PS.lessonData(L);
+  };
+  /* S1-4 · mover ou tirar uma habilidade já trabalhada: "Já trabalhada no 6º A (3 aulas dadas)", e o professor confirma */
+  const confirmaTrabalhada = (c) => {
+    const a = PS.atrib(PS.ui.planAtrib); if (!a) return false;
+    const l = PS.trabalhadaEm(PS.chavePlano(a), c); if (!l.length) return true;
+    return confirm(PS.textosAula(etapaDe(a)).s1.trabalhada(l.map((x) => ({ turma: nomeT(PS.atrib(x.atribId)), n: x.n }))));
   };
   const aulaAberta = () => { const L = PS.compute().byId[PS.ui.drawer]; return L && PS.aulaPrincipal(L); };
 
@@ -547,10 +665,11 @@
         <p class="muted folha-aviso">${XF.aviso}</p></div>
       <div class="card card-pad mt" id="diario"><div class="card-head"><div><h3>${XD.titulo}</h3><div class="muted" style="font-size:13px">${XD.sub}</div></div>${dias.length ? (okDi ? `<button class="btn btn-light btn-sm" data-act="print-diario">${PS.ICON.print}Diário (PDF)</button>` : `<button class="btn btn-light btn-sm" data-pro="diario">🔒 Diário (PDF)</button>`) : ''}</div>
         <div class="dia-resumo"><span class="mini">${XD.resumo(r)}</span></div>
-        ${dias.length ? dias.map((d) => `<div class="dia-item"><div class="dia-d"><b>${D.fmtDay(d.date)}</b><span class="muted">${periodLabel(d.p)}${et !== 'EI' && d.aulas > 1 ? ` · ${XD.aulas(d.aulas, d.seguidas)}` : ''}</span></div>
-          <div class="dia-x"><div class="dia-t">${esc(d.temas.join('; ') || '—')}</div>${d.habs.length ? `<div class="dia-c">${d.habs.map((c) => `<span class="code hab-code">${c}</span>`).join('')}${d.relacionadas ? '<span class="muted rel-lab">(relacionadas)</span>' : ''}</div>` : ''}${d.obs.length ? `<div class="dia-o muted">${esc(d.obs.join(' / '))}</div>` : ''}</div>
+        ${dias.length ? dias.map((d) => `<div class="dia-item ${d.naoHouve ? 'dia-nao' : ''}"><div class="dia-d"><b>${D.fmtDay(d.date)}</b><span class="muted">${periodLabel(d.p)}${et !== 'EI' && d.aulas > 1 ? ` · ${XD.aulas(d.aulas, d.seguidas)}` : ''}</span></div>
+          <div class="dia-x"><div class="dia-t">${d.naoHouve ? `<span class="badge b-skip">${X.s2.selo}</span> ${esc(XD.naoHouve(d.motivo))}` : esc(d.temas.join('; ') || '—')}</div>${d.habs.length ? `<div class="dia-c">${d.habs.map((c) => `<span class="code hab-code">${c}</span>`).join('')}${d.relacionadas ? '<span class="muted rel-lab">(relacionadas)</span>' : ''}</div>` : ''}${d.obs.length ? `<div class="dia-o muted">${esc(d.obs.join(' / '))}</div>` : ''}</div>
           <button type="button" class="btn btn-ghost btn-xs dia-copiar" data-act="copiar-dia" data-date="${d.date}">${XD.copiar}</button></div>`).join('') : `<p class="muted">${XD.vazio}</p>`}
         ${sr.length ? `<div class="callout dia-sem"><span>📌</span><span><b>${XD.semRegistro}:</b> ${srTxt}. ${XD.semRegistroAjuda}</span></div>` : ''}
+        ${r.naoHouve ? `<div class="callout dia-repos"><span>ℹ️</span><span>${XD.dicaReposicao}</span></div>` : ''}
       </div>`;
   }
 
@@ -680,11 +799,23 @@
       ${horariosHTML()}
       ${outrosPerfilHTML()}
       <div class="card card-pad mt"><div class="card-head"><div><h3>Turmas e aulas por semana</h3><div class="muted" style="font-size:13px">Mudou a atribuição? Ajuste aqui e reorganize a grade.</div></div><button class="btn btn-primary btn-sm" data-act="apply-atribs">Aplicar e reorganizar grade</button></div>
-        <div class="tbl-scroll"><table class="tbl"><thead><tr><th>Turma</th><th>Turno</th><th>${soEI() ? TG().comp : 'Componente'}</th><th>${TG().porSemana}</th><th>Na grade</th></tr></thead><tbody>
-        ${st.atribs.map((a) => { const t = PS.turma(a.turmaId); return `<tr><td><input class="input" style="padding:6px 10px;max-width:140px" data-turma="${t.id}" value="${esc(t.nome)}"></td><td>${PS.TURNOS[t.turno].nome}</td><td><span class="swatch" style="background:${PS.color(a).bar};margin-right:6px"></span>${esc(PS.nomeAtrib(a))}</td><td><input type="number" min="0" max="15" class="num-in" data-atrib="${a.id}" value="${a.aulas}"></td><td>${PS.gradeCount(st, a.id)}</td></tr>`; }).join('')}
-        </tbody></table></div></div>`;
+        <div class="tbl-scroll"><table class="tbl"><thead><tr><th>Turma</th><th>Turno</th><th>Escola (opcional)</th><th>${soEI() ? TG().comp : 'Componente'}</th><th>${TG().porSemana}</th><th>Na grade</th></tr></thead><tbody>
+        ${st.atribs.map((a, i) => { const t = PS.turma(a.turmaId), primeira = st.atribs.findIndex((x) => x.turmaId === t.id) === i; return `<tr><td><input class="input" style="padding:6px 10px;max-width:140px" data-turma="${t.id}" value="${esc(t.nome)}"></td><td>${PS.TURNOS[t.turno].nome}</td><td>${primeira ? escolaSelect(t) : ''}</td><td><span class="swatch" style="background:${PS.color(a).bar};margin-right:6px"></span>${esc(PS.nomeAtrib(a))}</td><td><input type="number" min="0" max="15" class="num-in" data-atrib="${a.id}" value="${a.aulas}"></td><td>${PS.gradeCount(st, a.id)}</td></tr>`; }).join('')}
+        </tbody></table></div></div>
+      ${escolasHTML()}`;
   }
 
+  /* S1-16 · escola da turma: rótulo curto e opcional (até 40 caracteres), sem dado de aluno */
+  function escolaSelect(t) {
+    const es = PS.escolas();
+    return `<select class="select escola-sel" data-escola-turma="${t.id}" aria-label="Escola ${esc(PS.artTurma(t.nome, 'de'))} (opcional)"><option value="">Sem escola</option>${es.map((e) => `<option value="${e.id}" ${t.escolaId === e.id ? 'selected' : ''}>${esc(e.nome)}</option>`).join('')}${es.length < PS.MAX_ESCOLAS ? '<option value="__nova">Nova escola…</option>' : ''}</select>`;
+  }
+  function escolasHTML() {
+    const st = PS.state, es = PS.escolas(); if (!es.length) return '';
+    return `<div class="card card-pad mt" id="escolas"><div class="card-head"><div><h3>Escolas</h3><div class="muted" style="font-size:13px">Turmas da mesma série em escolas diferentes ficam em planejamentos diferentes. Use só um nome curto, como “Escola 2” ou “CEF 01”. O app não pede outro dado da escola.</div></div></div>
+      ${es.map((e) => { const usada = st.turmas.some((t) => t.escolaId === e.id); return `<div class="hol-row"><input class="input" style="padding:6px 10px;max-width:260px" maxlength="40" data-escola-nome="${e.id}" value="${esc(e.nome)}" aria-label="Nome da escola"><span class="muted">${esc(st.turmas.filter((t) => t.escolaId === e.id).map((t) => t.nome).join(', ') || 'Nenhuma turma')}</span><button class="btn btn-ghost btn-xs" data-act="escola-del" data-id="${e.id}" ${usada ? 'disabled aria-describedby="esc-del-' + e.id + '"' : ''}>Apagar</button>${usada ? `<small class="muted esc-del-motivo" id="esc-del-${e.id}">Para apagar, tire a escola das turmas.</small>` : ''}</div>`; }).join('')}
+      ${es.length < PS.MAX_ESCOLAS ? '<button class="add-hab" data-act="escola-nova">+ Nova escola</button>' : ''}</div>`;
+  }
   const VIEWS = { inicio: viewInicio, grade: viewGrade, planejamento: viewPlanejamento, aulas: viewAulas, diario: viewDiario, bncc: viewBNCC, calendario: viewCalendario, perfil: viewPerfil };
 
   /* ---------- modais ---------- */
@@ -704,6 +835,20 @@
       return `<div class="overlay" data-act="close-modal"></div><div class="modal" role="dialog" aria-label="Plano guardado"><div class="modal-h"><div><h3>${esc(a ? PS.atribLabel(a) : 'Plano guardado')}</h3><div class="muted" style="font-size:13px">Era a ${T.aula} de ${D.fmtDay(o.origem.slice(0, 10))}. Selecione e copie o texto para outra ${T.aula}.</div></div><button class="icon-btn" data-act="close-modal" aria-label="Fechar">${PS.ICON.x}</button></div>
         <div class="modal-b">${(o.a.habs || []).length ? `<p><b>${T.codesLabel}:</b> ${o.a.habs.map((c) => `<span class="code">${c}</span>`).join(' ')}</p>` : ''}${campos.map(([k, label]) => `<p class="ro" style="white-space:pre-wrap"><b>${label}:</b> ${esc(o.a[k])}</p>`).join('') || '<p class="muted">Este plano está vazio.</p>'}
         <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn btn-ghost btn-sm" data-act="orfao-del" data-k="${esc(o.k)}" style="color:var(--coral)">Apagar este plano</button></div></div></div>`;
+    }
+    if (m.type === 'sem-aula') { // S2-1, S2-12, S2-13: motivo (opcional), outras aulas do dia e o aviso do conteúdo
+      const L = PS.compute().byId[m.id]; if (!L) { PS.ui.modal = null; return ''; }
+      const a = PS.atrib(L.atribId), X = PS.textosAula(etapaDe(a)), X2m = X.s2, op = PS.opcoesSemAvanco(L);
+      const outras = PS.MOTIVOS_DO_DIA.includes(m.motivo) ? PS.outrasDoDia(L) : [];
+      const nomeAula = (x) => { const y = PS.atrib(x.atribId); return `${nomeT(y)} ${PS.nomeAtrib(y)}`; };
+      const cap = (x) => x[0].toUpperCase() + x.slice(1);
+      return `<div class="overlay" data-act="close-modal"></div><div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="sem-aula-t"><div class="modal-h"><div><h3 id="sem-aula-t">${X2m.naoHouve}</h3><div class="muted" style="font-size:13px">${esc(PS.atribLabel(a))} · ${D.fmtDay(L.date)}</div></div><button class="icon-btn" data-act="close-modal" aria-label="Fechar">${PS.ICON.x}</button></div>
+        <div class="modal-b"><fieldset class="s2-motivos"><legend>${X2m.motivo}</legend>${op.motivos.map((k) => `<label><input type="radio" name="s2-motivo" data-act="sem-aula-motivo" value="${k}" ${m.motivo === k ? 'checked' : ''}><span>${esc(cap(PS.MOTIVOS_SEM_AULA[k]))}</span></label>`).join('')}</fieldset>
+        ${m.motivo === 'outro' ? `<input class="input" id="s2-outro" maxlength="60" placeholder="${X2m.outroPh}" value="${esc(m.outro || '')}">` : ''}
+        ${outras.length ? `<fieldset class="s2-outras"><legend>${esc(X2m.outras)}</legend>${outras.map((x) => `<label><input type="checkbox" data-s2-outra="${x.id}" ${PS.OUTRAS_MARCADAS.includes(m.motivo) ? 'checked' : ''}><span>${esc(nomeAula(x))} · ${PS.horaDaAula(x)}</span></label>`).join('')}</fieldset>` : ''}
+        <p class="muted s2-passa">${esc(X2m.passa(nomeT(a)))}</p>
+        ${PS.sugereCalendario(L, m.motivo) ? `<p class="s2-cal"><a class="linkbtn" href="#/calendario" data-act="close-modal">${X2m.calendario}</a></p>` : ''}
+        <div class="modal-acts"><button type="button" class="btn btn-ghost" data-act="close-modal">${X.cancelar}</button><button type="button" class="btn btn-primary" data-act="sem-aula-ok">${X2m.naoHouve}</button></div></div></div>`;
     }
     if (m.type === 'tema-dada') { // Pedagógico 06, 2.3, regra 4
       const L = PS.compute().lessons.find((x) => x.id === m.id); if (!L) { PS.ui.modal = null; return ''; }
@@ -791,30 +936,39 @@
     window.addEventListener('afterprint', done);
     setTimeout(() => window.print(), 50);
   }
+  /* S1-15 · um bloco por planejamento: "Matemática · 6º ano · 6º A e 6º B", com as aulas de cada turma (por período e por
+     habilidade); com escolas diferentes, a escola no cabeçalho (S1-16) */
   function planDoc(atribIds, soP = null) { // soP: só um período (o planejamento do bimestre sai do anual)
     const st = PS.state, p = st.profile, C = PS.compute(), periodos = soP === null ? C.periods : C.periods.filter((pr) => pr.i === soP);
-    return atribIds.map((id, n) => {
-      const a = PS.atrib(id), pl = PS.planFor(id), lessons = C.byAtrib[id] || [], T = TA(a), ei = etapaDe(a) === 'EI';
-      if (PS.ehOutro(a)) return planOutroDoc(a, n, soP, periodos);
-      return `<div class="${n ? 'pbreak' : ''}"><h1>${soP === null ? `Planejamento anual ${PS.year(st)}` : `Planejamento do ${periodos[0].nome} de ${PS.year(st)}`} · ${esc(PS.compNome(a.comp))} · ${esc(PS.turma(a.turmaId).nome)}</h1>
-        <div class="pmeta">Prof. ${esc(p.nome)} · ${redesDe(p)} · ${p.uf} · ${C.periods.length} ${PS.DIVISOES[p.divisao].nome}s · ${C.days.length} dias letivos · ${lessons.length} ${T.aulas} previstas</div>
-        ${periodos.map((pr) => `<h2>${pr.nome} (${D.fmtY(pr.inicio)} a ${D.fmtY(pr.fim)}) · ${lessons.filter((L) => L.p === pr.i).length} ${T.aulas}</h2>
-          <table><thead><tr><th style="width:90px">Código</th><th>${ei ? 'Objetivo (BNCC)' : 'Habilidade (BNCC)'}</th><th style="width:200px">${ei ? 'Campo de experiência' : 'Unidade temática / objeto de conhecimento'}</th></tr></thead><tbody>
-          ${(pl.periodos[pr.i] || []).map((c) => { const it = PS.B.byCode[c]; return `<tr><td>${c}</td><td>${esc(it?.t || '')}${ctPDF(PS.conteudosDe(c, a.comp))}</td><td>${esc(it?.u || '')}${it?.o.length ? ' · ' + esc(it.o.join('; ')) : ''}</td></tr>`; }).join('') || `<tr><td colspan="3">Sem ${T.habs} neste período.</td></tr>`}
-          </tbody></table>`).join('')}
+    const chaves = [...new Set(atribIds.map((id) => PS.chavePlano(PS.atrib(id))))];
+    return chaves.map((chave, n) => {
+      const grupo = PS.atribsDoPlano(chave), a = grupo[0], id = a.id, pl = PS.planFor(id), T = TA(a), ei = etapaDe(a) === 'EI', multi = grupo.length > 1;
+      if (PS.ehOutro(a)) return planOutroDoc(a, n, soP, periodos, grupo);
+      const aulas = (x, pi) => (C.byAtrib[x.id] || []).filter((L) => pi === undefined || L.p === pi).length;
+      const porTurma = (pi) => (multi ? grupo.map((x) => `${esc(nomeT(x))}: ${aulas(x, pi)}`).join(' · ') : String(aulas(a, pi)));
+      const t = PS.turma(a.turmaId), e = PS.escolasDiferentes() && t.escolaId && PS.escola(t.escolaId);
+      const titulo = `${esc(PS.compNome(a.comp))} · ${a.planoProprio ? '' : `${esc(PS.anoLabel(t.anoKey))} · `}${esc(PS.listaNomes(grupo.map((x) => PS.turma(x.turmaId).nome)))}${e ? ` · ${esc(e.nome)}` : ''}`;
+      return `<div class="${n ? 'pbreak' : ''}"><h1>${soP === null ? `Planejamento anual ${PS.year(st)}` : `Planejamento do ${periodos[0].nome} de ${PS.year(st)}`} · ${titulo}</h1>
+        <div class="pmeta">Prof. ${esc(p.nome)} · ${redesDe(p)} · ${p.uf} · ${C.periods.length} ${PS.DIVISOES[p.divisao].nome}s · ${C.days.length} dias letivos · ${multi ? `${T.aulas} previstas: ${porTurma()}` : `${aulas(a)} ${T.aulas} previstas`}</div>
+        ${periodos.map((pr) => { const por = grupo.map((x) => PS.aulasPorHab(x.id, pr.i)); return `<h2>${pr.nome} (${D.fmtY(pr.inicio)} a ${D.fmtY(pr.fim)}) · ${multi ? `${T.aulas}: ${porTurma(pr.i)}` : `${aulas(a, pr.i)} ${T.aulas}`}</h2>
+          <table><thead><tr><th style="width:90px">Código</th><th>${ei ? 'Objetivo (BNCC)' : 'Habilidade (BNCC)'}</th><th style="width:200px">${ei ? 'Campo de experiência' : 'Unidade temática / objeto de conhecimento'}</th>${ei ? '' : `<th style="width:${multi ? 110 : 60}px">${T.Aulas}</th>`}</tr></thead><tbody>
+          ${(pl.periodos[pr.i] || []).map((c) => { const it = PS.B.byCode[c]; return `<tr><td>${c}</td><td>${esc(it?.t || '')}${ctPDF(PS.conteudosDe(c, a.comp))}</td><td>${esc(it?.u || '')}${it?.o.length ? ' · ' + esc(it.o.join('; ')) : ''}</td>${ei ? '' : `<td>${multi ? grupo.map((x, k) => `${esc(nomeT(x))}: ${por[k][c] || 0}`).join('<br>') : por[0][c] || 0}</td>`}</tr>`; }).join('') || `<tr><td colspan="${ei ? 3 : 4}">Sem ${T.habs} neste período.</td></tr>`}
+          </tbody></table>`; }).join('')}
         <div class="pfoot">Gerado com ProfSimple em ${D.fmtY(D.today())}. Habilidades: Base Nacional Comum Curricular (MEC). Dados estruturados: bncc.dev (CC BY 4.0).</div></div>`;
     }).join('');
   }
   /* B1 · planejamento de um componente "Outros" no PDF (desenho 10, B1, item 7): Conteúdo · Origem · Habilidades relacionadas */
-  function planOutroDoc(a, n, soP, periodos) {
-    const st = PS.state, p = st.profile, C = PS.compute(), pl = PS.planFor(a.id), lessons = C.byAtrib[a.id] || [], X = PS.textosAula(etapaDe(a)).outro, I = PS.ITINERARIOS;
+  function planOutroDoc(a, n, soP, periodos, grupo = [a]) {
+    const st = PS.state, p = st.profile, C = PS.compute(), pl = PS.planFor(a.id), X = PS.textosAula(etapaDe(a)).outro, I = PS.ITINERARIOS;
+    const turmas = esc(PS.listaNomes(grupo.map((x) => PS.turma(x.turmaId).nome)));
+    const nA = (pi) => { const n = (x) => (C.byAtrib[x.id] || []).filter((L) => pi === undefined || L.p === pi).length; return grupo.length > 1 ? grupo.map((x) => `${esc(nomeT(x))}: ${n(x)}`).join(' · ') : String(n(a)); };
     const origem = (it) => `${it.origem === 'escola' ? 'Definido pela escola' : 'Definido por você'}${it.codigo ? `<br>Código da rede: ${esc(it.codigo)}` : ''}`;
     const rel = (it) => it.relacionadas.map((c) => `<b>${c}</b> ${esc(PS.B.byCode[c]?.t || '')} (${X.relacionada})`).join('<br>') || '—';
     const comp = a.competencias || [], itin = a.comp === 'em:OUT' && (a.eixo || comp.length)
       ? `<div class="pitin">${a.eixo ? `<p><b>Eixo estruturante:</b> ${esc(PS.rotuloEixo(a.eixo))}: ${esc(PS.eixoDescricao(a.eixo))}</p>` : ''}${comp.length ? `<p><b>Competências comuns:</b></p><ul>${comp.map((k) => `<li><b>${PS.rotuloCompetencia(k)}.</b> ${esc(I.competencias.find((x) => x.n === k).texto)}</li>`).join('')}</ul>` : ''}</div>` : '';
-    return `<div class="${n ? 'pbreak' : ''}"><h1>${soP === null ? `Planejamento anual ${PS.year(st)}` : `Planejamento do ${periodos[0].nome} de ${PS.year(st)}`} · ${esc(PS.nomeAtrib(a))} · ${esc(PS.turma(a.turmaId).nome)}</h1>
-      <div class="pmeta">Prof. ${esc(p.nome)} · ${redesDe(p)} · ${p.uf} · Componente fora da BNCC · ${C.periods.length} ${PS.DIVISOES[p.divisao].nome}s · ${C.days.length} dias letivos · ${lessons.length} aulas previstas</div>${itin}
-      ${periodos.map((pr) => `<h2>${pr.nome} (${D.fmtY(pr.inicio)} a ${D.fmtY(pr.fim)}) · ${lessons.filter((L) => L.p === pr.i).length} aulas</h2>
+    return `<div class="${n ? 'pbreak' : ''}"><h1>${soP === null ? `Planejamento anual ${PS.year(st)}` : `Planejamento do ${periodos[0].nome} de ${PS.year(st)}`} · ${esc(PS.nomeAtrib(a))} · ${turmas}</h1>
+      <div class="pmeta">Prof. ${esc(p.nome)} · ${redesDe(p)} · ${p.uf} · Componente fora da BNCC · ${C.periods.length} ${PS.DIVISOES[p.divisao].nome}s · ${C.days.length} dias letivos · ${grupo.length > 1 ? `aulas previstas: ${nA()}` : `${nA()} aulas previstas`}</div>${itin}
+      ${periodos.map((pr) => `<h2>${pr.nome} (${D.fmtY(pr.inicio)} a ${D.fmtY(pr.fim)}) · ${grupo.length > 1 ? `aulas: ${nA(pr.i)}` : `${nA(pr.i)} aulas`}</h2>
         <table><thead><tr><th>Conteúdo</th><th style="width:150px">Origem</th><th style="width:240px">Habilidades da BNCC relacionadas</th></tr></thead><tbody>
         ${(pl.itens[pr.i] || []).map((it) => `<tr><td>${esc(it.texto)}</td><td>${origem(it)}</td><td>${rel(it)}</td></tr>`).join('') || '<tr><td colspan="3">Sem conteúdos neste período.</td></tr>'}
         </tbody></table>`).join('')}
@@ -828,10 +982,12 @@
   /* um plano de aula no PDF (o mesmo visual na semana e no período) */
   function blocoAula(L, titulo) {
     const a = PS.atrib(L.atribId), T = TA(a), ei = etapaDe(a) === 'EI', data = PS.planoDaAula(L) || {}; // sem plano salvo: o rascunho do ProfSimple
+    const marca = PS.marcaDaAula(L), X2b = PS.textosAula(etapaDe(a)).s2;
+    if (marca && marca.tipo === 'naoHouve') return `<div class="plesson"><h3>${titulo} <span class="pst">${X2b.selo}</span></h3><table><tbody><tr><th>${T.Plano}</th><td>${esc(PS.textosAula(etapaDe(a)).diario.naoHouve(PS.textoMotivo(marca)))}</td></tr></tbody></table></div>`; // S2
     const codes = data.habs && data.habs.length ? data.habs : PS.suggest(L), ct = PS.conteudosDosCodigos(codes, a.comp);
     const campos = [['tema', T.tema], ['objetivos', T.objetivos], ['metodologia', ei ? T.metodologia : 'Sequência didática'], ['recursos', T.recursos], ['avaliacao', T.avaliacao], ...(T.tarefa ? [['tarefa', T.tarefa]] : []), ['obs', T.depois]].filter(([k]) => data[k]);
     const XO = PS.ehOutro(a) ? PS.textosAula(etapaDe(a)).outro : null, item = XO && PS.itemDaAula(L); // B1
-    return `<div class="plesson"><h3>${titulo} <span class="pst">${data.auto ? `${T.status.draft} do ProfSimple` : T.status[PS.lessonStatus(L)]}</span></h3><table><tbody>
+    return `<div class="plesson"><h3>${titulo} <span class="pst">${data.auto ? `${T.status.draft} do ProfSimple` : T.status[PS.lessonStatus(L)]}${marca ? ` · ${X2b.seloAvaliacao}` : ''}</span></h3><table><tbody>
       ${item ? `<tr><th>Conteúdo</th><td>${esc(item.texto)}${item.codigo ? ` (código da rede: ${esc(item.codigo)})` : ''}<br><small>${XO.etiqueta(item)}</small></td></tr>` : ''}
       <tr><th>${XO ? 'Habilidades da BNCC relacionadas' : T.codesLabel}</th><td>${codes.map((c) => `<b>${c}</b> ${esc(PS.B.byCode[c]?.t || '')}${XO ? ` (${XO.relacionada})` : ''}`).join('<br>') || '—'}</td></tr>
       ${ct.length ? `<tr><th>${CT_PDF}</th><td>${ct.map(esc).join(' · ')}</td></tr>` : ''}
@@ -880,12 +1036,12 @@
     const a = PS.atrib(atribId), X = PS.textosAula(etapaDe(a)), XF = X.folha, fo = PS.folhaChamada(atribId, p);
     const ano = (fo.inicio || PS.state.profile.inicio).slice(0, 4), nP = fo.paginas.length;
     const altura = Math.max(3.4, Math.min(7, 140 / fo.totalLinhas)).toFixed(1); // as linhas cabem numa folha
-    const rot = (c) => `${D.fmt(c.date)}${c.noDia > 1 ? ` (${c.n})` : ''}`;
+    const rot = (c) => `${D.fmt(c.date)}${c.noDia > 1 ? ` (${c.n})` : ''}${c.naoHouve ? ` · ${XF.naoHouve}` : ''}`; // S2-10: a coluna continua, hachurada
     return `<style>@page { size: A4 landscape; margin: 9mm; }</style>` + fo.paginas.map((pg, i) => `<div class="pchamada ${i ? 'pbreak' : ''}">
       <h1>${XF.titulo(fo, ano)}${nP > 1 ? ` <span class="pst">· folha ${i + 1} de ${nP}</span>` : ''}</h1>
       ${cabecalhoTurma(a, fo.atribs)}<div class="pcab"><span>Legenda da sua escola: ______________________________</span></div>
-      <table><thead><tr><th class="pc-n">Nº</th><th class="pc-nome">Nome</th>${pg.map((c) => `<th class="pc-d"><span>${rot(c)}</span></th>`).join('')}${'<th class="pc-d"></th>'.repeat(fo.porPagina - pg.length)}<th class="pc-f">Faltas</th></tr></thead>
-      <tbody>${Array.from({ length: fo.totalLinhas }, () => `<tr style="height:${altura}mm"><td></td><td></td>${'<td></td>'.repeat(fo.porPagina)}<td></td></tr>`).join('')}</tbody></table>
+      <table><thead><tr><th class="pc-n">Nº</th><th class="pc-nome">Nome</th>${pg.map((c) => `<th class="pc-d${c.naoHouve ? ' pc-nh' : ''}"><span>${rot(c)}</span></th>`).join('')}${'<th class="pc-d"></th>'.repeat(fo.porPagina - pg.length)}<th class="pc-f">Faltas</th></tr></thead>
+      <tbody>${Array.from({ length: fo.totalLinhas }, () => `<tr style="height:${altura}mm"><td></td><td></td>${pg.map((c) => (c.naoHouve ? '<td class="pc-nh"></td>' : '<td></td>')).join('')}${'<td></td>'.repeat(fo.porPagina - pg.length)}<td></td></tr>`).join('')}</tbody></table>
       <div class="prod"><span>${XF.previstas(fo)}</span><span>Observações: ______________________________</span><span>Assinatura: ______________________________</span></div>
       <div class="pfoot">${XF.aviso} Datas pela grade horária e pelo calendário letivo do ProfSimple: confira com o calendário da escola. Gerado em ${D.fmtY(D.today())}.</div></div>`).join('');
   }
@@ -898,7 +1054,8 @@
     const linha = (d) => {
       const habs = d.habs.map((c) => `<b>${c}</b> ${esc(PS.B.byCode[c]?.t || '')}${d.relacionadas ? ' (relacionada)' : ''}`).join('<br>') || '—';
       const campos = [...new Set(d.habs.map(PS.campoEI).filter(Boolean))].join('; ') || '—';
-      const cel = ei ? [D.fmtDay(d.date), esc(d.temas.join('; ') || '—'), campos, habs] : [D.fmtDay(d.date), XD.aulas(d.aulas, d.seguidas), esc(d.temas.join('; ') || '—'), habs];
+      const tema = d.naoHouve ? esc(XD.naoHouve(d.motivo)) : esc(d.temas.join('; ') || '—'); // S2-9: sem tema e sem habilidades
+      const cel = ei ? [D.fmtDay(d.date), tema, campos, habs] : [D.fmtDay(d.date), XD.aulas(d.aulas, d.seguidas), tema, habs];
       if (temObs) cel.push(`<span style="white-space:pre-wrap">${esc(d.obs.join('\n'))}</span>`);
       return `<tr>${cel.map((c) => `<td>${c}</td>`).join('')}</tr>`;
     };
@@ -907,7 +1064,7 @@
       if (!ds.length && !r.semRegistro.length) return '';
       return `<h2>${pr.nome} (${D.fmtY(pr.inicio)} a ${D.fmtY(pr.fim)})</h2>
         ${ds.length ? `<table class="pdiario"><thead><tr>${cols.map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>${ds.map(linha).join('')}</tbody></table>` : ''}
-        <div class="prod"><span>${XD.resumo(r)}</span>${r.semRegistro.length ? `<span><b>${XD.semRegistro}:</b> ${r.semRegistro.map(D.fmt).join(', ')}</span>` : ''}</div>`;
+        <div class="prod"><span>${XD.resumo(r)}</span>${r.semRegistro.length ? `<span><b>${XD.semRegistro}:</b> ${r.semRegistro.map(D.fmt).join(', ')}</span>` : ''}${r.naoHouve ? `<span>${XD.dicaReposicao}</span>` : ''}</div>`;
     }).join('');
     return `<h1>${XD.titulo} · ${PS.year(PS.state)}</h1>${cabecalhoTurma(a)}
       ${blocos || `<p>${XD.vazio}</p>`}
@@ -993,6 +1150,57 @@
       PS.setLessonData(target, Object.assign({}, src, { status: 'draft', obs: '' }));
       PS.save(); PS.toast(`Copiado para ${PS.turma(PS.atrib(el.dataset.to).turmaId).nome} em ${D.fmtDay(target.date)}.`);
     },
+    /* S1-8 · "Usar o plano do 6º A": copia o da aula par como rascunho, sem as observações (pergunta antes de trocar um salvo) */
+    'usar-par': (el) => {
+      const L = aulaAberta(); if (!L) return;
+      const par = PS.paresComPlano(L).find((x) => x.atribId === el.dataset.to); if (!par) { PS.render(); return; }
+      const X1 = PS.textosAula(etapaDe(L.atribId)).s1, nome = nomeT(PS.atrib(par.atribId));
+      if (PS.lessonData(L) && !confirm(X1.usarConfirma(nome))) return;
+      if (PS.plano.motivoBloqueio(L)) { PS.plano.upsell(PS.plano.motivoBloqueio(L)); return; }
+      PS.usarPlanoDaPar(L, par.L); rerender(); PS.toast(X1.usou(nome));
+    },
+    /* S2 · "Não houve aula" (folha de motivos) e "Aula de avaliação"; Desfazer volta os planos que andaram */
+    'sem-aula': () => { const L = aulaAberta(); if (!L || !PS.opcoesSemAvanco(L).naoHouve) return; PS.ui.modal = { type: 'sem-aula', id: L.id, motivo: null, outro: '' }; PS.render(); },
+    'sem-aula-motivo': (el) => { const m = PS.ui.modal; if (!m) return; m.outro = document.getElementById('s2-outro')?.value || m.outro; m.motivo = el.value; PS.render(); },
+    'sem-aula-ok': () => {
+      const m = PS.ui.modal, L = m && PS.compute().byId[m.id]; if (!L) return;
+      const outro = document.getElementById('s2-outro')?.value || '', outras = [...document.querySelectorAll('[data-s2-outra]')].filter((x) => x.checked).map((x) => x.dataset.s2Outra);
+      const r = PS.marcarDia(L, { motivo: m.motivo, outro }, outras);
+      PS.ui.modal = null;
+      if (!r[0].ok) { PS.render(); return; }
+      rerender(); avisoMarca(L, r[0], PS.textosAula(etapaDe(L.atribId)).s2.naoHouve.toLowerCase(), r.length - 1);
+    },
+    avaliacao: () => {
+      const L = aulaAberta(); if (!L) return;
+      const r = PS.marcarSemAvanco(L, 'avaliacao'); if (!r.ok) { PS.render(); return; }
+      rerender(); avisoMarca(L, r, PS.textosAula(etapaDe(L.atribId)).s2.avaliacao.toLowerCase(), 0);
+    },
+    'desfazer-marca': () => { const L = aulaAberta(); if (!L || !PS.desfazerSemAvanco(L)) { PS.render(); return; } rerender(); PS.toast(PS.textosAula(etapaDe(L.atribId)).toast.desfazer); },
+    'marca-del': (el) => {
+      const m = (PS.state.semAvanco || {})[el.dataset.id]; if (!m) return;
+      if (!confirm('Apagar esta marcação guardada? Não dá para desfazer.')) return;
+      delete PS.state.semAvanco[el.dataset.id]; if (!Object.keys(PS.state.semAvanco).length) delete PS.state.semAvanco; rerender();
+    },
+    /* S1 · planejamento próprio, unificar e o aviso da conversão */
+    unificar: (el) => {
+      const a = PS.atrib(el.dataset.id); if (!a) return;
+      const ids = el.dataset.ids ? el.dataset.ids.split(',') : null, X1 = PS.textosAula(etapaDe(a)).s1;
+      const alvo = PS.state.atribs.filter((x) => PS.chaveSerie(x) === PS.chaveSerie(a) && (!ids || ids.includes(x.id) || !x.planoProprio || x.id === a.id));
+      if (!confirm(X1.unificarConfirma(nomeT(a), alvo.map(nomeT), alvo.filter((x) => x.id !== a.id && PS.chavePlano(x) !== PS.chavePlano(a)).map(nomeT)))) return;
+      PS.unificar(a.id, ids); PS.ui.planAtrib = a.id; rerender();
+    },
+    'aula-menu': (el) => { PS.ui.aulaMenu = PS.ui.aulaMenu === el.dataset.id ? null : el.dataset.id; PS.render(); },
+    'aula-menu-fechar': () => { PS.ui.aulaMenu = null; PS.render(); },
+    'menu-sem-aula': (el) => { const L = PS.compute().byId[el.dataset.id]; PS.ui.aulaMenu = null; if (!L || !PS.opcoesSemAvanco(L).naoHouve) { PS.render(); return; } PS.ui.modal = { type: 'sem-aula', id: L.id, motivo: null, outro: '' }; PS.render(); },
+    'menu-avaliacao': (el) => { const L = PS.compute().byId[el.dataset.id]; PS.ui.aulaMenu = null; const r = L && PS.marcarSemAvanco(L, 'avaliacao'); if (!r || !r.ok) { PS.render(); return; } rerender(); avisoMarca(L, r, X2(L).avaliacao.toLowerCase(), 0); },
+    'menu-desfazer': (el) => { const L = PS.compute().byId[el.dataset.id]; PS.ui.aulaMenu = null; if (!L || !PS.desfazerSemAvanco(L)) { PS.render(); return; } rerender(); PS.toast(PS.textosAula(etapaDe(L.atribId)).toast.desfazer); },
+    'manter-separados': (el) => { PS.dispensarAvisoConversao(el.dataset.chave); rerender(); },
+    /* S2-7 · fim do período */
+    'fim-levar': (el) => { if (PS.levarParaProximo(el.dataset.id, Number(el.dataset.p), el.dataset.c)) rerender(); else PS.render(); },
+    'fim-deixar': (el) => { PS.deixarAssim(el.dataset.id, Number(el.dataset.p), el.dataset.c); rerender(); },
+    /* S1-16 · escolas (Perfil) */
+    'escola-nova': () => { const n = prompt('Nome da escola (até 40 caracteres)'); if (!n) return; if (!PS.addEscola(n)) { PS.toast(`Até ${PS.MAX_ESCOLAS} escolas.`); return; } rerender(); },
+    'escola-del': (el) => { if (!PS.apagarEscola(el.dataset.id)) { PS.toast('Esta escola ainda tem turmas.'); return; } rerender(); },
     /* chamada e diário (item C) */
     'diario-tab': (el) => { PS.ui.diarioAtrib = el.dataset.id; PS.render(); },
     'print-chamada': (el) => { printHTML(chamadaDoc(PS.ui.diarioAtrib, Number(el.dataset.p))); },
@@ -1025,11 +1233,12 @@
     'hab-move': (el) => {
       if (!PS.plano.atribLiberada(PS.ui.planAtrib)) return;
       const pl = PS.planFor(PS.ui.planAtrib), p = Number(el.dataset.p), dir = Number(el.dataset.dir), c = el.dataset.code;
+      if (!confirmaTrabalhada(c)) return;
       pl.periodos[p] = pl.periodos[p].filter((x) => x !== c);
       if (dir > 0) pl.periodos[p + 1].unshift(c); else pl.periodos[p - 1].push(c);
       rerender();
     },
-    'hab-remove': (el) => { if (!PS.plano.atribLiberada(PS.ui.planAtrib)) return; const pl = PS.planFor(PS.ui.planAtrib), p = Number(el.dataset.p); pl.periodos[p] = pl.periodos[p].filter((x) => x !== el.dataset.code); pl.removidas.push(el.dataset.code); rerender(); },
+    'hab-remove': (el) => { if (!PS.plano.atribLiberada(PS.ui.planAtrib) || !confirmaTrabalhada(el.dataset.code)) return; const pl = PS.planFor(PS.ui.planAtrib), p = Number(el.dataset.p); pl.periodos[p] = pl.periodos[p].filter((x) => x !== el.dataset.code); pl.removidas.push(el.dataset.code); rerender(); },
     'hab-restore': (el) => {
       const pl = PS.planFor(PS.ui.planAtrib), c = el.dataset.code; pl.removidas = pl.removidas.filter((x) => x !== c);
       const fd = focusDate(), C = PS.compute(); pl.periodos[C.info[fd]?.p ?? 0].push(c); rerender();
@@ -1037,8 +1246,8 @@
     'add-hab': (el) => { PS.ui.modal = { type: 'pick', p: Number(el.dataset.p), q: '', all: false }; PS.render(); setTimeout(() => document.getElementById('pick-q')?.focus(), 30); },
     'pick-all': (el) => { PS.ui.modal.all = el.checked; PS.render(); },
     'pick-hab': (el) => { if (!PS.plano.atribLiberada(PS.ui.planAtrib)) return; const pl = PS.planFor(PS.ui.planAtrib); pl.periodos[PS.ui.modal.p].push(el.dataset.code); rerender(); PS.toast(`${el.dataset.code} adicionada.`); },
-    redistribute: () => { if (!PS.plano.atribLiberada(PS.ui.planAtrib)) return; if (!confirm('Redistribuir as habilidades desta turma? Suas mudanças manuais neste planejamento serão perdidas.')) return; PS.distribute(PS.state, PS.ui.planAtrib); rerender(); },
-    'copy-plan': (el) => { if (!PS.plano.isPro()) { PS.plano.upsell('copiar'); return; } const src = PS.planFor(PS.ui.planAtrib); PS.state.plan[el.dataset.to] = JSON.parse(JSON.stringify(src)); rerender(); PS.toast(`Planejamento copiado para ${PS.turma(PS.atrib(el.dataset.to).turmaId).nome}.`); },
+    redistribute: () => { if (!PS.plano.atribLiberada(PS.ui.planAtrib)) return; if (!confirm('Redistribuir as habilidades deste planejamento? Suas mudanças manuais nele serão perdidas.')) return; PS.distribute(PS.state, PS.ui.planAtrib); rerender(); },
+    'copy-plan': (el) => { if (!PS.plano.isPro()) { PS.plano.upsell('copiar'); return; } if (!PS.copiarPlanejamento(PS.ui.planAtrib, el.dataset.to)) return; PS.save(); rerender(); PS.toast(`Planejamento copiado para ${PS.turma(PS.atrib(el.dataset.to).turmaId).nome}.`); },
     'print-plan': () => { PS.state.flags.exportou = true; PS.save(); printHTML(planDoc([PS.ui.planAtrib])); },
     'print-all': () => { PS.state.flags.exportou = true; PS.save(); printHTML(planDoc(PS.state.atribs.map((a) => a.id))); },
     'print-grade': () => { // com as cores da tela (print-color-adjust: exact no CSS de impressão)
@@ -1177,6 +1386,22 @@
       PS._cache = null; rerender();
     } else if (el.dataset.folha === 'linhas' && PS.ui.diarioAtrib) {
       PS.setPrefsFolha(PS.ui.diarioAtrib, { linhas: el.value }); rerender();
+    } else if (el.dataset.proprio) { // S1-2: "Esta turma usa um planejamento próprio"
+      const a = PS.atrib(el.dataset.proprio); if (!a) return;
+      if (el.checked) { PS.ligarProprio(a.id); PS.ui.planAtrib = a.id; rerender(); return; }
+      if (!confirm(PS.textosAula(etapaDe(a)).s1.voltarConfirma(nomeT(a)))) { el.checked = true; return; }
+      PS.desligarProprio(a.id); PS.ui.planAtrib = a.id; rerender();
+    } else if (el.dataset.escolaTurma) { // S1-16: escola da turma
+      const t = PS.turma(el.dataset.escolaTurma); if (!t) return;
+      let id = el.value;
+      if (id === '__nova') { const n = prompt('Nome da escola (até 40 caracteres)'); const e = n && PS.addEscola(n); if (!e) { PS.render(); return; } id = e.id; }
+      const X1 = PS.textosAula(t.etapa).s1, as = st.atribs.filter((x) => x.turmaId === t.id && !x.planoProprio);
+      const chaveNova = (x) => `${t.anoKey}|${id && PS.escola(id) ? `e:${id}|` : ''}${PS.chaveComp(x)}`;
+      const existe = as.some((x) => PS.atribsDoPlano(chaveNova(x)).some((y) => y.turmaId !== t.id));
+      if (existe && !confirm(id ? X1.escolaConfirma(t.nome, t.anoKey, PS.escola(id).nome) : X1.escolaConfirmaSem(t.nome, t.anoKey))) { PS.render(); return; }
+      PS.mudarEscola(t.id, id || null); rerender();
+    } else if (el.dataset.escolaNome) {
+      if (!PS.renomearEscola(el.dataset.escolaNome, el.value)) { PS.render(); return; } rerender();
     } else if (el.dataset.duplaSempre) { // B3: "Sempre separar as aulas duplas nesta turma"
       const a = PS.atrib(el.dataset.duplaSempre); if (!a) return;
       if (el.checked) a.separarDuplas = true; else delete a.separarDuplas;

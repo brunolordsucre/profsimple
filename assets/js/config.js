@@ -23,7 +23,8 @@ window.PS_CONFIG = {
     anual: '',
     portal: '',
     /* abertura: o dia em que as vendas abrem (AAAA-MM-DD). Quem montou o ano antes começa o teste de 7 dias nesse dia.
-       Vazio = o teste conta do dia em que o professor montou o ano. Preencher junto com os links acima. */
+       Obrigatório junto com os links acima: com link e sem abertura válida, o teste não vale e o app não bloqueia nada
+       (só um aviso no console), para ninguém cair no só leitura no 1º dia de vendas (doc 15). */
     abertura: '',
     precoMensal: 'R$ 14,90',
     precoAnual: 'R$ 119',
@@ -73,7 +74,7 @@ window.PS_CONFIG = {
       window.PS_CONFIG = Object.assign({}, window.PS_CONFIG, {
         supabaseUrl: 'http://127.0.0.1:54321',
         supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1tb2NrIiwicm9sZSI6ImFub24iLCJleHAiOjQxMDI0NDQ4MDB9.fzxYlycvRL7k5Genn-A2U9q25v2VqfgJb_WM_ozqdEY',
-        checkout: Object.assign({}, window.PS_CONFIG.checkout, { mensal: pay('mensal'), anual: pay('anual'),
+        checkout: Object.assign({}, window.PS_CONFIG.checkout, { mensal: pay('mensal'), anual: pay('anual'), abertura: window.PS_CONFIG.checkout.abertura || '2020-01-01', // o simulador: vendas abertas há tempo
           portal: `http://127.0.0.1:54321/__mock/portal?prefilled_email={email}&back=${encodeURIComponent(location.origin + location.pathname + '#/perfil')}` }),
         contato: { email: 'suporte@exemplo.test', whatsapp: '5500000000000' }, // de mentira, só para ver na tela
         legal: Object.assign({}, window.PS_CONFIG.legal, { publicado: true }), // o simulador mostra o fluxo completo
