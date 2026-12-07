@@ -182,7 +182,7 @@
   const periodLabel = (i) => PS.compute().periods[i]?.nome || '';
   /* de onde vem a aula (Pedagógico 06, seção 1): "1º bimestre · aula 2 de 4 desta habilidade", por etapa */
   const origemCurta = (L) => PS.textosAula(etapaDe(L.atribId)).origem(PS.origemDaAula(L));
-  function origemHTML(L, comLink = true) {
+  function origemHTML(L, comLink = true, conteudos = '') {
     const o = PS.origemDaAula(L), X = PS.textosAula(etapaDe(L.atribId)), it = o.code && PS.B.byCode[o.code], selo = X.selo(o), bloco = X.bloco(o);
     const t = PS.turma(PS.atrib(L.atribId).turmaId), ajudaDupla = bloco ? `<br><br>${X.dupla.ajuda(t.etapa === 'EF' && t.ano <= 5)}` : '';
     if (o.outro) { // B1: o conteúdo do professor no lugar da habilidade, com a etiqueta "sem habilidade da BNCC"
@@ -193,10 +193,13 @@
         ${o.item ? `<div class="origem-h origem-outro"><span class="outro-tag">${XO.etiqueta(o.item)}</span><span class="outro-txt">${esc(o.item.texto)}${o.item.codigo ? ` <span class="item-cod" title="Código da rede">${esc(o.item.codigo)}</span>` : ''}</span></div>` : `<div class="origem-h">${XO.vazio}</div>`}${link}</div>`;
     }
     const link = comLink ? `<button type="button" class="linkbtn origem-a" data-act="ver-plan" data-atrib="${L.atribId}" data-p="${o.p}" data-code="${o.code || ''}">${o.vazio ? X.abrirPlanejamento : X.verPlanejamento}</button>` : '';
-    return `<div class="origem ${o.vazio ? 'vazio' : ''}"><div class="origem-top"><div class="origem-t">${esc(X.origem(o))}</div>
+    // visual do mockup da home: a habilidade em cima; a origem da aula ("1º bimestre · aula 3 de 6", "Ver no Planejamento") discreta embaixo
+    const sug = t.etapa === 'EI' ? 'Objetivo sugerido' : 'Habilidade sugerida';
+    return `<div class="origem ${o.vazio ? 'vazio' : ''}">
+      ${conteudos}${it && !o.vazio ? `<div class="origem-h" title="${esc(it.c + ' · ' + it.t)}"><b class="origem-rot">${sug}:</b> <span class="code">${it.c}</span> · ${esc(it.t)}</div>` : ''}
+      <div class="origem-meta"><div class="origem-top"><div class="origem-t">${esc(X.origem(o))}</div>
         <details class="origem-ajuda"><summary aria-label="Por que esta ${TA(L.atribId).aula}?">ⓘ</summary><p>${X.ajuda}${ajudaDupla}</p></details></div>
-      ${selo ? `<span class="origem-selo">${selo}</span>` : ''}${bloco ? `<span class="origem-selo origem-dupla">${bloco}</span>` : ''}
-      ${it && !o.vazio ? `<div class="origem-h"><span class="code">${it.c}</span> ${esc(it.t)}</div>` : ''}${link}</div>`;
+      ${selo ? `<span class="origem-selo">${selo}</span>` : ''}${bloco ? `<span class="origem-selo origem-dupla">${bloco}</span>` : ''}${link}</div></div>`;
   }
 
   /* ---------- Início ---------- */
@@ -507,6 +510,10 @@
   }
 
   /* drawer do plano de aula */
+  /* sequência didática: os tempos de cada etapa em chips ("5 min · Abertura"), lidos do texto "1. Abertura (5 min): …" */
+  const etapasDe = (txt) => String(txt || '').split('\n').map((l) => /^\s*\d+\.\s*([^(:]+?)\s*\((\d{1,3}) min\)/.exec(l)).filter(Boolean).map((m) => ({ nome: m[1].trim(), min: Number(m[2]) }));
+  const etapasHTML = (txt) => { const e = etapasDe(txt); return e.length ? `<ol class="pl-etapas">${e.map((x) => `<li><span class="pl-min">${x.min} min</span><span>${esc(x.nome)}</span></li>`).join('')}</ol>` : ''; };
+  PS.etapasDaSequencia = etapasDe; // para os testes
   function drawer() {
     const C = PS.compute(), L0 = C.byId[PS.ui.drawer];
     if (!L0) return '';
@@ -523,39 +530,45 @@
     const ro = PS.plano.soLeitura(); // teste acabou, sem assinatura: o plano aparece, sem editar
     const T = TA(a), ei = t.etapa === 'EI', fase = PS.faseDaAula(L), ed = fase.editavel && !ro;
     // aula dada: o plano fica só para leitura (para mudar, "Desfazer"); "Depois da aula" continua aberto
-    const f = (k, label, rows = 3, ph = '') => (ed || (k === 'obs' && !ro)
-      ? `<div class="field"><label>${label}</label><textarea class="textarea" rows="${rows}" data-field="${k}" placeholder="${ph}">${esc(data[k] || '')}</textarea></div>`
-      : data[k] ? `<div class="field"><label>${label}</label><p class="ro" data-ro="${k}">${esc(data[k])}</p></div>` : '');
-    const cab = `<div class="overlay" data-act="close-drawer"></div><aside class="drawer" role="dialog" aria-label="${T.Plano}">
-      <div class="drawer-h" style="position:relative"><button class="icon-btn close-x" data-act="close-drawer" aria-label="Fechar">${PS.ICON.x}</button>
-        <div style="display:flex;gap:8px;align-items:center"><span class="swatch" style="background:${PS.color(a).bar}"></span><span class="muted" style="font-weight:650;font-size:13px">${D.fmtDay(L.date)} · ${PS.horaDaAula(L)}</span></div>
-        <h2>${esc(PS.atribLabel(a))}</h2><span class="fase-badge">${badgeAula(L, T)}</span></div>`;
+    // cada campo é um cartão (visual do mockup da home, HoP bb102a85): no rascunho e na leitura, o texto; ao editar, o campo
+    const f = (k, label, rows = 3, ph = '', antes = '') => (ed || (k === 'obs' && !ro)
+      ? `<section class="pl-card pl-${k}"><label class="pl-card-t" for="pl-f-${k}">${label}</label>${antes}<textarea class="textarea" id="pl-f-${k}" rows="${rows}" data-field="${k}" placeholder="${ph}">${esc(data[k] || '')}</textarea></section>`
+      : data[k] ? `<section class="pl-card pl-${k}"><h3 class="pl-card-t">${label}</h3>${antes}<p class="ro" data-ro="${k}">${esc(data[k])}</p></section>` : '');
+    const ctHTML = conteudosHTML(PS.conteudosDosCodigos(codes, a.comp)); // C1 (Médio): acima do texto da habilidade, no quadro do topo
+    const seqT = ei ? T.metodologia : `Sequência didática · ${PS.minutosDaAula(L)} min`;
+    const cab = `<div class="overlay" data-act="close-drawer"></div><aside class="drawer drawer-plano" role="dialog" aria-label="${T.Plano}">
+      <div class="drawer-h pl-head"><span class="swatch" style="background:${PS.color(a).bar}"></span><h2>${esc(PS.atribLabel(a))}</h2>
+        <span class="muted pl-quando">${D.fmtDay(L.date)} · ${PS.horaDaAula(L)}</span><button class="icon-btn close-x" data-act="close-drawer" aria-label="Fechar">${PS.ICON.x}</button></div>`;
     // S2 · "não houve aula": a aula não tem plano nem campos (o plano, se havia, andou); só o registro e o Desfazer
-    if (marca && marca.tipo === 'naoHouve') return `${cab}<div class="drawer-b">${semAvancoHTML(L, marca, X2d, ro)}</div>${ro ? '' : faseHTML(L)}</aside>`;
+    if (marca && marca.tipo === 'naoHouve') return `${cab}<div class="drawer-b">${semAvancoHTML(L, marca, X2d, ro)}</div>${ro ? `<div class="drawer-f fase-leitura"><span></span><span class="fase-badge">${badgeAula(L, T)}</span></div>` : faseHTML(L)}</aside>`;
     return `${cab}
       <div class="drawer-b">
         ${fase.auto ? `<div class="auto-selo" role="note"><b>${PS.textosAula(t.etapa).autoSelo}</b>${ro ? '' : `<span>${PS.textosAula(t.etapa).autoAjuda}</span>`}</div>` : ''}
         ${ro && !PS.lessonData(L) ? `<div class="callout info leitura-sem-plano" role="note"><span>🔒</span><span>${PS.plano.textos.semPlanoLeitura()}</span></div>` : ''}
-        ${marca ? semAvancoHTML(L, marca, X2d, ro) : origemHTML(L)}
+        ${marca ? semAvancoHTML(L, marca, X2d, ro) : origemHTML(L, true, ctHTML)}
         ${marca && marca.tipo === 'naoHouve' ? '' : PS.material ? PS.material.cardHTML(L) : ''}
         ${marca && marca.tipo === 'naoHouve' ? '' : duplaHTML(L, ed)}
         ${ed ? paresHTML(L, X1d) : ''}
         ${fase.status === 'done' ? `<p class="muted fase-dica">${PS.textosAula(t.etapa).leituraDada}</p>` : ''}
+        <div class="pl-grid">
+          ${f('metodologia', seqT, 6, ei ? 'Acolhida, experiência, encerramento…' : 'Abertura, desenvolvimento, fechamento…', ei ? '' : etapasHTML(data.metodologia))}
+          ${f('objetivos', T.objetivos, 3, T.objetivosPh)}
+          ${f('avaliacao', T.avaliacao, 2)}
+        </div>
+        <section class="pl-card pl-tema">
         ${ed ? `<div class="field"><label>${T.tema}</label><input class="input" data-field="tema" value="${esc(data.tema || '')}" placeholder="${ei ? 'Ex.: Brincadeiras com água e potes' : 'Ex.: Frações equivalentes'}"></div>
         <div class="field"><label>${XO ? XO.codesLabel : T.codesLabel}</label>${XO && !list.length ? `<p class="muted rel-vazio">${XO.semRelacionadas} <button type="button" class="linkbtn" data-act="ver-plan" data-atrib="${a.id}" data-p="${L.p}" data-item="${PS.itemDaAula(L)?.id || ''}">${PS.textosAula(t.etapa).verPlanejamento}</button></p>` : `<div class="hab-pick">${list.map((c) => `<label><input type="checkbox" data-hab="${c}" ${codes.includes(c) ? 'checked' : ''}><span><span class="code hab-code">${c}</span> ${esc(PS.B.byCode[c]?.t || '')}</span></label>`).join('')}</div>`}</div>`
           : `${data.tema ? `<div class="field"><label>${T.tema}</label><p class="ro" data-ro="tema">${esc(data.tema)}</p></div>` : ''}
         <div class="field"><label>${XO ? XO.codesLabel : T.codesLabel}</label>${codes.map((c) => `<p class="ro"><span class="code hab-code">${c}</span> ${esc(PS.B.byCode[c]?.t || '')}${XO ? ` <span class="muted">(${XO.relacionada})</span>` : ''}</p>`).join('') || '<p class="ro">—</p>'}</div>`}
+        ${marca ? ctHTML : ''}
+        </section>
         <div class="no-alunos" role="note">Não escreva nomes ou dados de alunos.</div>
-        ${conteudosHTML(PS.conteudosDosCodigos(codes, a.comp))}
-        ${f('objetivos', T.objetivos, 3, T.objetivosPh)}
-        ${f('metodologia', ei ? T.metodologia : 'Sequência didática', 6, ei ? 'Acolhida, experiência, encerramento…' : 'Abertura, desenvolvimento, fechamento…')}
         ${f('recursos', T.recursos, 2)}
-        ${f('avaliacao', T.avaliacao, 2)}
         ${T.tarefa ? f('tarefa', T.tarefa, 2) : ''}
         ${f('obs', T.depois, 2, T.depoisPh)}
         ${siblings.length && !ro && !(marca && marca.tipo === 'naoHouve') ? `<div class="field"><label>Reaproveitar este plano</label><div style="display:flex;gap:6px;flex-wrap:wrap">${siblings.map((s) => PS.plano.isPro() ? `<button class="btn btn-ghost btn-sm" data-act="copy-lesson" data-to="${s.id}">Copiar para ${esc(nomeT(s))}</button>` : `<button class="btn btn-ghost btn-sm" data-pro="copiar">🔒 Copiar para ${esc(nomeT(s))}</button>`).join('')}</div></div>` : ''}
       </div>
-      ${ro ? `<div class="drawer-f fase-leitura"><span class="fase-espera">🔒 ${PS.plano.textos.leituraDrawer()}</span><button type="button" class="btn btn-primary fase-main" data-pro="leitura">Assinar</button></div>` : faseHTML(L)}</aside>`;
+      ${ro ? `<div class="drawer-f fase-leitura"><span class="fase-espera">🔒 ${PS.plano.textos.leituraDrawer()}</span><button type="button" class="btn btn-primary fase-main" data-pro="leitura">Assinar</button><span class="fase-badge">${badgeAula(L, T)}</span></div>` : faseHTML(L)}</aside>`;
   }
   /* aula dupla (B3, 07, seção 3.4): separar, juntar e o aviso de tempos, embaixo do destaque. Na aula dada, só leitura. */
   function duplaHTML(L, ed) {
@@ -605,7 +618,7 @@
     else if (f.status === 'none') main = `<span class="fase-espera">${X.semBase(PS.ehOutro(PS.atrib(L.atribId)))}</span>`;
     const esq = sec ? `<div class="fase-col">${sec}${notaSec ? `<div class="fase-nota" id="fase-nota-sec">${notaSec}</div>` : ''}</div>` : '<span></span>';
     const dir = main ? `<div class="fase-col dir">${main}${notaMain ? `<div class="fase-nota" id="fase-nota-main">${notaMain}</div>` : ''}</div>` : '';
-    return `<div class="drawer-f fase-${f.status}" data-fase="${f.status}" data-auto="${f.auto ? 1 : 0}" data-principal="${f.principal || ''}">${esq}${dir}</div>`;
+    return `<div class="drawer-f fase-${f.status}" data-fase="${f.status}" data-auto="${f.auto ? 1 : 0}" data-principal="${f.principal || ''}">${esq}${dir}<span class="fase-badge">${badgeAula(L)}</span></div>`;
   }
   /* escreveu na aula sem plano: o plano nasce como rascunho; troca só o rodapé e o selo, sem tirar o foco do campo */
   function atualizarFase(L) {
